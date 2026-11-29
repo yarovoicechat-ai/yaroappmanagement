@@ -35,7 +35,7 @@ export default function UserRechargePage() {
     const [amount, setAmount] = useState('');
     const [loading, setLoading] = useState(false);
 
-    // Rate: ~16.7 Diamonds per 1 Rupee
+    // Rate: ~16.7 Coins per 1 Rupee
     const DIAMONDS_PER_RUPEE = 16.7;
 
     // Verification states
@@ -62,18 +62,18 @@ export default function UserRechargePage() {
             return;
         }
         const numRs = Number(val);
-        const calcDiamonds = Math.round(numRs * DIAMONDS_PER_RUPEE);
-        setAmount(calcDiamonds.toString());
+        const calcCoins = Math.round(numRs * DIAMONDS_PER_RUPEE);
+        setAmount(calcCoins.toString());
     };
 
-    const handleDiamondsChange = (val: string) => {
+    const handleCoinsChange = (val: string) => {
         setAmount(val);
         if (!val || isNaN(Number(val))) {
             setInrAmount('');
             return;
         }
-        const numDiamonds = Number(val);
-        const calcRs = Math.round(numDiamonds / DIAMONDS_PER_RUPEE);
+        const numCoins = Number(val);
+        const calcRs = Math.round(numCoins / DIAMONDS_PER_RUPEE);
         setInrAmount(calcRs.toString());
     };
 
@@ -128,7 +128,7 @@ export default function UserRechargePage() {
                     date: new Date().toISOString().replace('T', ' ').substring(0, 16)
                 };
                 setLogs(prev => [newLog, ...prev]);
-                toast.success(`Successfully recharged User ID ${verifiedUser.userId} (${verifiedUser.name}) with ${amount} Diamonds`);
+                toast.success(`Successfully recharged User ID ${verifiedUser.userId} (${verifiedUser.name}) with ${amount} Coins`);
                 setUserId('');
                 setInrAmount('');
                 setAmount('');
@@ -149,8 +149,8 @@ export default function UserRechargePage() {
         <div className="space-y-6">
             <div className="flex items-center justify-between">
                 <div>
-                    <h2 className="text-3xl font-bold tracking-tight bg-gradient-to-r from-primary to-primary/60 bg-clip-text text-transparent">User Diamond Recharge</h2>
-                    <p className="text-muted-foreground mt-1 font-medium font-sans">Credit Diamonds packages directly to verified user profiles</p>
+                    <h2 className="text-3xl font-bold tracking-tight bg-gradient-to-r from-primary to-primary/60 bg-clip-text text-transparent">User Coin Recharge</h2>
+                    <p className="text-muted-foreground mt-1 font-medium font-sans">Credit Coins packages directly to verified user profiles</p>
                 </div>
             </div>
 
@@ -160,7 +160,7 @@ export default function UserRechargePage() {
                     <CardHeader>
                         <CardTitle className="flex items-center gap-2 text-slate-200">
                             <Plus size={20} />
-                            Allocate Diamonds
+                            Allocate Coins
                         </CardTitle>
                     </CardHeader>
                     <CardContent>
@@ -221,7 +221,7 @@ export default function UserRechargePage() {
                                         </div>
                                         <div className="flex items-center gap-3 mt-1 text-[11px]">
                                             <span className="text-amber-400 font-medium">🪙 {verifiedUser.coins?.toLocaleString()}</span>
-                                            <span className="text-cyan-400 font-medium">💎 {verifiedUser.diamonds?.toLocaleString()}</span>
+                                            <span className="text-cyan-400 font-medium">🪙 {verifiedUser.diamonds?.toLocaleString()}</span>
                                         </div>
                                     </div>
                                 </div>
@@ -251,15 +251,15 @@ export default function UserRechargePage() {
                                 </div>
                             </div>
 
-                            {/* Calculated Diamonds Count Display & Input */}
+                            {/* Calculated Coins Count Display & Input */}
                             <div className="space-y-2">
-                                <label className="text-sm font-semibold text-slate-300">Calculated Diamonds (💎)</label>
+                                <label className="text-sm font-semibold text-slate-300">Calculated Coins (🪙)</label>
                                 <div className="relative">
                                     <Input
                                         type="number"
                                         placeholder="e.g. 1670"
                                         value={amount}
-                                        onChange={(e) => handleDiamondsChange(e.target.value)}
+                                        onChange={(e) => handleCoinsChange(e.target.value)}
                                         required
                                     />
                                     <Coins className="absolute right-3 top-3 h-4 w-4 text-muted-foreground" />
@@ -271,7 +271,7 @@ export default function UserRechargePage() {
                                 <div className="p-3 rounded-lg bg-slate-900/80 border border-primary/30 flex items-center justify-between text-xs">
                                     <span className="text-slate-300 font-medium">Recharge Total:</span>
                                     <span className="text-primary font-bold text-sm flex items-center gap-1">
-                                        {inrAmount ? `₹${Number(inrAmount).toLocaleString()}` : ''} ➔ 💎 {Number(amount).toLocaleString()} Diamonds
+                                        {inrAmount ? `₹${Number(inrAmount).toLocaleString()}` : ''} ➔ 🪙 {Number(amount).toLocaleString()} Coins
                                     </span>
                                 </div>
                             )}
@@ -281,7 +281,7 @@ export default function UserRechargePage() {
                                 className="w-full font-bold disabled:opacity-50 disabled:cursor-not-allowed"
                                 disabled={loading || !isVerified || !verifiedUser}
                             >
-                                {loading ? 'Crediting Diamonds...' : 'Credit Diamonds'}
+                                {loading ? 'Crediting Coins...' : 'Credit Coins'}
                             </Button>
                         </form>
                     </CardContent>
@@ -301,7 +301,7 @@ export default function UserRechargePage() {
                                 <TableRow>
                                     <TableHead className="font-bold text-slate-300">User ID</TableHead>
                                     <TableHead className="font-bold text-slate-300">User Profile Name</TableHead>
-                                    <TableHead className="font-bold text-slate-300">Diamonds Credited</TableHead>
+                                    <TableHead className="font-bold text-slate-300">Coins Credited</TableHead>
                                     <TableHead className="font-bold text-slate-300">Valued Price (USD)</TableHead>
                                     <TableHead className="font-bold text-slate-300">Date Timestamp</TableHead>
                                 </TableRow>

@@ -1,7 +1,7 @@
 'use client';
 
-import { useState } from 'react';
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
+import { useState, useEffect } from 'react';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
@@ -13,13 +13,47 @@ import {
     TableHeader,
     TableRow,
 } from "@/components/ui/Table";
-import { ListTodo, Plus, Trash2, Coins, Calendar, CheckSquare } from "lucide-react";
+import { ListTodo, Plus, Trash2, Coins, Calendar, CheckSquare, Eye, EyeOff, Loader2 } from "lucide-react";
+import { apiClient } from '@/lib/apiClient';
 import { toast } from 'sonner';
 
 export default function TasksPage() {
     const [title, setTitle] = useState('');
     const [rewardCoins, setRewardCoins] = useState('50');
     const [targetCount, setTargetCount] = useState('3');
+    const [isDailyTaskEnabled, setIsDailyTaskEnabled] = useState(true);
+    const [isTogglingVisibility, setIsTogglingVisibility] = useState(false);
+
+    useEffect(() => {
+        apiClient.get('/api/system-config/public').then((res: any) => {
+            if (res?.data?.isDailyTaskEnabled !== undefined) {
+                setIsDailyTaskEnabled(Boolean(res.data.isDailyTaskEnabled));
+            }
+        }).catch((err: any) => {
+            console.warn('Failed to load system config for daily tasks:', err?.message);
+        });
+    }, []);
+
+    const handleToggleVisibility = async () => {
+        try {
+            setIsTogglingVisibility(true);
+            const nextVal = !isDailyTaskEnabled;
+            const res = await apiClient.post('/api/system-config/toggle', {
+                feature: 'dailyTask',
+                enabled: nextVal,
+            });
+            if (res?.success) {
+                setIsDailyTaskEnabled(nextVal);
+                toast.success(nextVal ? 'Daily Task is now LIVE in the App' : 'Daily Task is now HIDDEN from the App');
+            } else {
+                toast.error(res?.message || 'Failed to update visibility');
+            }
+        } catch (err: any) {
+            toast.error(err.message || 'Error updating Daily Task visibility');
+        } finally {
+            setIsTogglingVisibility(false);
+        }
+    };
     
     // Mock User Tasks Data
     const [tasks, setTasks] = useState<any[]>([
@@ -57,10 +91,55 @@ export default function TasksPage() {
         <div className="space-y-6">
             <div className="flex items-center justify-between">
                 <div>
-                    <h2 className="text-3xl font-bold tracking-tight bg-gradient-to-r from-primary to-primary/60 bg-clip-text text-transparent">Daily Achievements</h2>
-                    <p className="text-muted-foreground mt-1 font-medium font-sans">Manage user rewards tasks, activity challenges, and coin reward pools</p>
+                    <h2 className="text-3xl font-bold tracking-tight bg-gradient-to-r from-primary to-primary/60 bg-clip-text text-transparent">Daily Achievements & Tasks</h2>
+                    <p className="text-muted-foreground mt-1 font-medium font-sans">Manage user rewards tasks, activity challenges, and in-app task visibility</p>
                 </div>
             </div>
+
+            {/* Daily Task App Visibility & Feature Switch Card */}
+            <Card className="border-border/60 bg-slate-900/60 backdrop-blur-md">
+                <CardHeader className="pb-3">
+                    <div className="flex items-center justify-between flex-wrap gap-4">
+                        <div className="space-y-1">
+                            <CardTitle className="text-lg font-semibold flex items-center gap-2 text-slate-100">
+                                {isDailyTaskEnabled ? (
+                                    <Eye className="h-5 w-5 text-emerald-400" />
+                                ) : (
+                                    <EyeOff className="h-5 w-5 text-rose-400" />
+                                )}
+                                App Daily Task Visibility
+                            </CardTitle>
+                            <CardDescription className="text-sm text-slate-400">
+                                Instantly control whether the Daily Task floating button and entrance pop-up appear in the mobile app.
+                            </CardDescription>
+                        </div>
+                        <div className="flex items-center gap-3">
+                            <Badge
+                                variant="outline"
+                                className={
+                                    isDailyTaskEnabled
+                                        ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-400 font-semibold px-3 py-1"
+                                        : "border-rose-500/40 bg-rose-500/10 text-rose-400 font-semibold px-3 py-1"
+                                }
+                            >
+                                {isDailyTaskEnabled ? "● LIVE IN APP" : "○ HIDDEN FROM APP"}
+                            </Badge>
+                            <Button
+                                onClick={handleToggleVisibility}
+                                disabled={isTogglingVisibility}
+                                className={
+                                    isDailyTaskEnabled
+                                        ? "bg-rose-600 hover:bg-rose-700 text-white font-medium shadow-sm transition-all"
+                                        : "bg-emerald-600 hover:bg-emerald-700 text-white font-medium shadow-sm transition-all"
+                                }
+                            >
+                                {isTogglingVisibility && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                                {isDailyTaskEnabled ? "Hide from App" : "Make Live in App"}
+                            </Button>
+                        </div>
+                    </div>
+                </CardHeader>
+            </Card>
 
             <div className="grid gap-6 md:grid-cols-3">
                 {/* Create Form */}

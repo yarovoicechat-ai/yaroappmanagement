@@ -1,13 +1,13 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import Link from 'next/link';
 import { Button } from '@/components/ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
 import { Switch } from '@/components/ui/Switch';
-import { Save, PhoneCall, Gift, Radio, Shield, ShieldCheck, WalletCards, Settings, Zap } from 'lucide-react';
+import { Save, PhoneCall, Gift, Radio, Shield, ShieldCheck, WalletCards, Settings, Zap, Upload, Image as ImageIcon, CheckCircle2, Mic, Lock, Palette, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient } from '@/lib/apiClient';
 
@@ -52,10 +52,25 @@ const defaults: AppSettings = {
 export default function SettingsPage() {
   const { user } = useAuth();
   const [settings, setSettings] = useState<AppSettings>(defaults);
-  const [sysConfig, setSysConfig] = useState({ isFamilyEnabled: false, isCpEnabled: false, isInviteEarnEnabled: false });
+  const [sysConfig, setSysConfig] = useState({
+    isFamilyEnabled: false,
+    isCpEnabled: false,
+    isInviteEarnEnabled: false,
+    isDailyTaskEnabled: true,
+    defaultSeatMicImage: '',
+    defaultSeatLockImage: '',
+    defaultRoomThemeImage: '',
+    seatMicOptions: [] as string[],
+    seatLockOptions: [] as string[],
+    roomThemeOptions: [] as string[],
+  });
   const [agoraCertificate, setAgoraCertificate] = useState('');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [uploadingAsset, setUploadingAsset] = useState<'mic' | 'lock' | 'theme' | null>(null);
+  const micFileInputRef = useRef<HTMLInputElement>(null);
+  const lockFileInputRef = useRef<HTMLInputElement>(null);
+  const themeFileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     Promise.allSettled([
@@ -66,10 +81,18 @@ export default function SettingsPage() {
         setSettings({ ...defaults, ...(settingsRes.value.data || {}) });
       }
       if (sysRes.status === 'fulfilled' && sysRes.value.data) {
+        const d = sysRes.value.data;
         setSysConfig({
-          isFamilyEnabled: Boolean(sysRes.value.data.isFamilyEnabled),
-          isCpEnabled: Boolean(sysRes.value.data.isCpEnabled),
-          isInviteEarnEnabled: Boolean(sysRes.value.data.isInviteEarnEnabled),
+          isFamilyEnabled: Boolean(d.isFamilyEnabled),
+          isCpEnabled: Boolean(d.isCpEnabled),
+          isInviteEarnEnabled: Boolean(d.isInviteEarnEnabled),
+          isDailyTaskEnabled: d.isDailyTaskEnabled !== undefined ? Boolean(d.isDailyTaskEnabled) : true,
+          defaultSeatMicImage: d.defaultSeatMicImage || '',
+          defaultSeatLockImage: d.defaultSeatLockImage || '',
+          defaultRoomThemeImage: d.defaultRoomThemeImage || '',
+          seatMicOptions: Array.isArray(d.seatMicOptions) ? d.seatMicOptions : [],
+          seatLockOptions: Array.isArray(d.seatLockOptions) ? d.seatLockOptions : [],
+          roomThemeOptions: Array.isArray(d.roomThemeOptions) ? d.roomThemeOptions : [],
         });
       }
     })
@@ -83,11 +106,64 @@ export default function SettingsPage() {
       await apiClient.post('/api/system-config/toggle', { feature, enabled: next });
       setSysConfig(prev => ({
         ...prev,
-        [feature === 'family' ? 'isFamilyEnabled' : feature === 'cp' ? 'isCpEnabled' : 'isInviteEarnEnabled']: next,
+        [feature === 'family' ? 'isFamilyEnabled' : feature === 'cp' ? 'isCpEnabled' : feature === 'inviteEarn' ? 'isInviteEarnEnabled' : 'isDailyTaskEnabled']: next,
       }));
-      toast.success(`${feature === 'family' ? 'Family Guild' : feature === 'cp' ? 'CP Space' : 'Invite & Earn'} visibility updated`);
+      toast.success(`${feature === 'family' ? 'Family Guild' : feature === 'cp' ? 'CP Space' : feature === 'inviteEarn' ? 'Invite & Earn' : 'Daily Task'} visibility updated`);
     } catch (err: any) {
       toast.error(err?.message || 'Feature toggle failed');
+    }
+  };
+
+  const handleAssetUpload = async (e: React.ChangeEvent<HTMLInputElement>, type: 'mic' | 'lock' | 'theme') => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setUploadingAsset(type);
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      const res = await apiClient.uploadFile<{ url: string }>('/api/upload/file', formData);
+      const uploadedUrl = res.data?.url || (res as any)?.url;
+      if (!uploadedUrl) throw new Error('File URL not received from upload service');
+
+      const payload: any = {};
+      if (type === 'mic') {
+        const updatedOptions = Array.from(new Set([...sysConfig.seatMicOptions, uploadedUrl]));
+        payload.defaultSeatMicImage = uploadedUrl;
+        payload.seatMicOptions = updatedOptions;
+      } else if (type === 'lock') {
+        const updatedOptions = Array.from(new Set([...sysConfig.seatLockOptions, uploadedUrl]));
+        payload.defaultSeatLockImage = uploadedUrl;
+        payload.seatLockOptions = updatedOptions;
+      } else {
+        const updatedOptions = Array.from(new Set([...sysConfig.roomThemeOptions, uploadedUrl]));
+        payload.defaultRoomThemeImage = uploadedUrl;
+        payload.roomThemeOptions = updatedOptions;
+      }
+
+      await apiClient.post('/api/system-config/toggle', payload);
+      setSysConfig(prev => ({ ...prev, ...payload }));
+      toast.success(`${type === 'mic' ? 'Seat Mic' : type === 'lock' ? 'Seat Lock' : 'Room Theme'} uploaded & set as default!`);
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to upload asset');
+    } finally {
+      setUploadingAsset(null);
+      if (e.target) e.target.value = '';
+    }
+  };
+
+  const handleSetDefaultAsset = async (type: 'mic' | 'lock' | 'theme', url: string) => {
+    try {
+      const payload: any = {};
+      if (type === 'mic') payload.defaultSeatMicImage = url;
+      else if (type === 'lock') payload.defaultSeatLockImage = url;
+      else payload.defaultRoomThemeImage = url;
+
+      await apiClient.post('/api/system-config/toggle', payload);
+      setSysConfig(prev => ({ ...prev, ...payload }));
+      toast.success(`${type === 'mic' ? 'Seat Mic' : type === 'lock' ? 'Seat Lock' : 'Room Theme'} default updated!`);
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to update default asset');
     }
   };
 
@@ -182,7 +258,7 @@ export default function SettingsPage() {
           <CardHeader>
             <CardTitle className="flex gap-2">
               <Zap className="h-5 w-5 text-amber-400" />
-              App Features Live Visibility (CP, Family & Invite)
+              App Features Live Visibility (CP, Family, Invite & Daily Task)
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-5">
@@ -204,6 +280,212 @@ export default function SettingsPage() {
               checked={sysConfig.isInviteEarnEnabled}
               onChange={() => toggleFeature('inviteEarn', sysConfig.isInviteEarnEnabled)}
             />
+            <Toggle
+              label="Daily Task Feature"
+              help="Mobile app me Daily Task floating button & pop-up entrance ko LIVE ya HIDE karta hai."
+              checked={sysConfig.isDailyTaskEnabled}
+              onChange={() => toggleFeature('dailyTask', sysConfig.isDailyTaskEnabled)}
+            />
+          </CardContent>
+        </Card>
+
+        {/* Room & Seat Default Assets Management Card */}
+        <Card className="glass-card xl:col-span-2">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Palette className="h-5 w-5 text-purple-400" />
+              Room & Seat Default Assets (Mic, Lock & Room Theme)
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <p className="text-sm text-muted-foreground mb-6">
+              Upload custom Seat Mic icons, Seat Lock icons, or Room Themes, and set any uploaded asset as the global default for all rooms in the mobile app.
+            </p>
+
+            <div className="grid gap-6 md:grid-cols-3">
+              {/* 1. Seat Mic Asset */}
+              <div className="border border-white/10 rounded-xl p-4 bg-slate-900/40 space-y-4">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <Mic className="h-4 w-4 text-emerald-400" />
+                    <span className="font-semibold text-sm">Seat Mic Icon</span>
+                  </div>
+                  <span className="text-[11px] font-mono uppercase bg-emerald-500/10 text-emerald-400 px-2 py-0.5 rounded border border-emerald-500/20">Empty Seat</span>
+                </div>
+
+                <div className="flex flex-col items-center justify-center p-4 rounded-lg bg-black/40 border border-white/5 min-h-[120px]">
+                  {sysConfig.defaultSeatMicImage ? (
+                    <img src={sysConfig.defaultSeatMicImage} alt="Seat Mic" className="w-16 h-16 object-contain rounded-full bg-slate-800/60 p-1" />
+                  ) : (
+                    <div className="w-16 h-16 rounded-full bg-slate-800 flex items-center justify-center text-xs text-muted-foreground">Built-in</div>
+                  )}
+                  <span className="text-xs text-muted-foreground mt-2 font-mono truncate max-w-[200px]">
+                    {sysConfig.defaultSeatMicImage ? 'Custom Default' : 'App Default'}
+                  </span>
+                </div>
+
+                <input type="file" ref={micFileInputRef} accept="image/*" className="hidden" onChange={e => handleAssetUpload(e, 'mic')} />
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="w-full text-xs font-semibold gap-1.5"
+                  disabled={uploadingAsset === 'mic'}
+                  onClick={() => micFileInputRef.current?.click()}
+                >
+                  {uploadingAsset === 'mic' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}
+                  {uploadingAsset === 'mic' ? 'Uploading…' : 'Upload New Mic Icon'}
+                </Button>
+
+                {sysConfig.seatMicOptions.length > 0 && (
+                  <div className="space-y-2 pt-2 border-t border-white/5">
+                    <span className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold">Available Options</span>
+                    <div className="space-y-1.5 max-h-36 overflow-y-auto">
+                      <div className="flex items-center justify-between p-2 rounded bg-white/5 text-xs">
+                        <span className="truncate max-w-[130px]">Built-in Default</span>
+                        {!sysConfig.defaultSeatMicImage ? (
+                          <span className="text-[10px] text-emerald-400 font-bold flex items-center gap-1"><CheckCircle2 className="h-3 w-3" /> ACTIVE</span>
+                        ) : (
+                          <Button size="sm" variant="ghost" className="h-6 text-[11px] px-2" onClick={() => handleSetDefaultAsset('mic', '')}>Set Default</Button>
+                        )}
+                      </div>
+                      {sysConfig.seatMicOptions.map((opt, idx) => (
+                        <div key={idx} className="flex items-center justify-between p-2 rounded bg-white/5 text-xs">
+                          <img src={opt} className="w-6 h-6 object-contain rounded-full bg-slate-800" alt="Option" />
+                          <span className="truncate max-w-[90px] font-mono text-[10px] text-muted-foreground">{opt.split('/').pop()}</span>
+                          {sysConfig.defaultSeatMicImage === opt ? (
+                            <span className="text-[10px] text-emerald-400 font-bold flex items-center gap-1"><CheckCircle2 className="h-3 w-3" /> ACTIVE</span>
+                          ) : (
+                            <Button size="sm" variant="ghost" className="h-6 text-[11px] px-2" onClick={() => handleSetDefaultAsset('mic', opt)}>Set Default</Button>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* 2. Seat Lock Asset */}
+              <div className="border border-white/10 rounded-xl p-4 bg-slate-900/40 space-y-4">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <Lock className="h-4 w-4 text-amber-400" />
+                    <span className="font-semibold text-sm">Seat Lock Icon</span>
+                  </div>
+                  <span className="text-[11px] font-mono uppercase bg-amber-500/10 text-amber-400 px-2 py-0.5 rounded border border-amber-500/20">Locked Seat</span>
+                </div>
+
+                <div className="flex flex-col items-center justify-center p-4 rounded-lg bg-black/40 border border-white/5 min-h-[120px]">
+                  {sysConfig.defaultSeatLockImage ? (
+                    <img src={sysConfig.defaultSeatLockImage} alt="Seat Lock" className="w-16 h-16 object-contain rounded-full bg-slate-800/60 p-1" />
+                  ) : (
+                    <div className="w-16 h-16 rounded-full bg-slate-800 flex items-center justify-center text-xs text-muted-foreground">Built-in</div>
+                  )}
+                  <span className="text-xs text-muted-foreground mt-2 font-mono truncate max-w-[200px]">
+                    {sysConfig.defaultSeatLockImage ? 'Custom Default' : 'App Default'}
+                  </span>
+                </div>
+
+                <input type="file" ref={lockFileInputRef} accept="image/*" className="hidden" onChange={e => handleAssetUpload(e, 'lock')} />
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="w-full text-xs font-semibold gap-1.5"
+                  disabled={uploadingAsset === 'lock'}
+                  onClick={() => lockFileInputRef.current?.click()}
+                >
+                  {uploadingAsset === 'lock' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}
+                  {uploadingAsset === 'lock' ? 'Uploading…' : 'Upload New Lock Icon'}
+                </Button>
+
+                {sysConfig.seatLockOptions.length > 0 && (
+                  <div className="space-y-2 pt-2 border-t border-white/5">
+                    <span className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold">Available Options</span>
+                    <div className="space-y-1.5 max-h-36 overflow-y-auto">
+                      <div className="flex items-center justify-between p-2 rounded bg-white/5 text-xs">
+                        <span className="truncate max-w-[130px]">Built-in Default</span>
+                        {!sysConfig.defaultSeatLockImage ? (
+                          <span className="text-[10px] text-emerald-400 font-bold flex items-center gap-1"><CheckCircle2 className="h-3 w-3" /> ACTIVE</span>
+                        ) : (
+                          <Button size="sm" variant="ghost" className="h-6 text-[11px] px-2" onClick={() => handleSetDefaultAsset('lock', '')}>Set Default</Button>
+                        )}
+                      </div>
+                      {sysConfig.seatLockOptions.map((opt, idx) => (
+                        <div key={idx} className="flex items-center justify-between p-2 rounded bg-white/5 text-xs">
+                          <img src={opt} className="w-6 h-6 object-contain rounded-full bg-slate-800" alt="Option" />
+                          <span className="truncate max-w-[90px] font-mono text-[10px] text-muted-foreground">{opt.split('/').pop()}</span>
+                          {sysConfig.defaultSeatLockImage === opt ? (
+                            <span className="text-[10px] text-emerald-400 font-bold flex items-center gap-1"><CheckCircle2 className="h-3 w-3" /> ACTIVE</span>
+                          ) : (
+                            <Button size="sm" variant="ghost" className="h-6 text-[11px] px-2" onClick={() => handleSetDefaultAsset('lock', opt)}>Set Default</Button>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* 3. Room Theme Asset */}
+              <div className="border border-white/10 rounded-xl p-4 bg-slate-900/40 space-y-4">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <Palette className="h-4 w-4 text-purple-400" />
+                    <span className="font-semibold text-sm">Room Theme</span>
+                  </div>
+                  <span className="text-[11px] font-mono uppercase bg-purple-500/10 text-purple-400 px-2 py-0.5 rounded border border-purple-500/20">Default BG</span>
+                </div>
+
+                <div className="flex flex-col items-center justify-center p-4 rounded-lg bg-black/40 border border-white/5 min-h-[120px]">
+                  {sysConfig.defaultRoomThemeImage ? (
+                    <img src={sysConfig.defaultRoomThemeImage} alt="Room Theme" className="w-16 h-24 object-cover rounded-md border border-white/10" />
+                  ) : (
+                    <div className="w-16 h-24 rounded-md bg-slate-800 flex items-center justify-center text-xs text-muted-foreground text-center p-1">Night Sky</div>
+                  )}
+                  <span className="text-xs text-muted-foreground mt-2 font-mono truncate max-w-[200px]">
+                    {sysConfig.defaultRoomThemeImage ? 'Custom Default' : 'App Default'}
+                  </span>
+                </div>
+
+                <input type="file" ref={themeFileInputRef} accept="image/*" className="hidden" onChange={e => handleAssetUpload(e, 'theme')} />
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="w-full text-xs font-semibold gap-1.5"
+                  disabled={uploadingAsset === 'theme'}
+                  onClick={() => themeFileInputRef.current?.click()}
+                >
+                  {uploadingAsset === 'theme' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}
+                  {uploadingAsset === 'theme' ? 'Uploading…' : 'Upload New Theme'}
+                </Button>
+
+                {sysConfig.roomThemeOptions.length > 0 && (
+                  <div className="space-y-2 pt-2 border-t border-white/5">
+                    <span className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold">Available Options</span>
+                    <div className="space-y-1.5 max-h-36 overflow-y-auto">
+                      <div className="flex items-center justify-between p-2 rounded bg-white/5 text-xs">
+                        <span className="truncate max-w-[130px]">Built-in Default</span>
+                        {!sysConfig.defaultRoomThemeImage ? (
+                          <span className="text-[10px] text-emerald-400 font-bold flex items-center gap-1"><CheckCircle2 className="h-3 w-3" /> ACTIVE</span>
+                        ) : (
+                          <Button size="sm" variant="ghost" className="h-6 text-[11px] px-2" onClick={() => handleSetDefaultAsset('theme', '')}>Set Default</Button>
+                        )}
+                      </div>
+                      {sysConfig.roomThemeOptions.map((opt, idx) => (
+                        <div key={idx} className="flex items-center justify-between p-2 rounded bg-white/5 text-xs">
+                          <img src={opt} className="w-6 h-8 object-cover rounded border border-white/10" alt="Option" />
+                          <span className="truncate max-w-[90px] font-mono text-[10px] text-muted-foreground">{opt.split('/').pop()}</span>
+                          {sysConfig.defaultRoomThemeImage === opt ? (
+                            <span className="text-[10px] text-emerald-400 font-bold flex items-center gap-1"><CheckCircle2 className="h-3 w-3" /> ACTIVE</span>
+                          ) : (
+                            <Button size="sm" variant="ghost" className="h-6 text-[11px] px-2" onClick={() => handleSetDefaultAsset('theme', opt)}>Set Default</Button>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
           </CardContent>
         </Card>
 
