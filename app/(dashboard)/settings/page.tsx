@@ -317,10 +317,10 @@ export default function SettingsPage() {
                   {sysConfig.defaultSeatMicImage ? (
                     <img src={sysConfig.defaultSeatMicImage} alt="Seat Mic" className="w-16 h-16 object-contain rounded-full bg-slate-800/60 p-1" />
                   ) : (
-                    <div className="w-16 h-16 rounded-full bg-slate-800 flex items-center justify-center text-xs text-muted-foreground">Built-in</div>
+                    <img src="/assets/seats/default_seat.png" alt="Seat Mic" className="w-16 h-16 object-contain rounded-full bg-slate-800/60 p-1" />
                   )}
                   <span className="text-xs text-muted-foreground mt-2 font-mono truncate max-w-[200px]">
-                    {sysConfig.defaultSeatMicImage ? 'Custom Default' : 'App Default'}
+                    {sysConfig.defaultSeatMicImage ? 'Custom Default' : 'App Default (Mic)'}
                   </span>
                 </div>
 
@@ -341,7 +341,10 @@ export default function SettingsPage() {
                     <span className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold">Available Options</span>
                     <div className="space-y-1.5 max-h-36 overflow-y-auto">
                       <div className="flex items-center justify-between p-2 rounded bg-white/5 text-xs">
-                        <span className="truncate max-w-[130px]">Built-in Default</span>
+                        <div className="flex items-center gap-2">
+                          <img src="/assets/seats/default_seat.png" className="w-6 h-6 object-contain rounded-full bg-slate-800" alt="Built-in" />
+                          <span className="truncate max-w-[130px]">Built-in Default (Mic)</span>
+                        </div>
                         {!sysConfig.defaultSeatMicImage ? (
                           <span className="text-[10px] text-emerald-400 font-bold flex items-center gap-1"><CheckCircle2 className="h-3 w-3" /> ACTIVE</span>
                         ) : (
@@ -378,10 +381,10 @@ export default function SettingsPage() {
                   {sysConfig.defaultSeatLockImage ? (
                     <img src={sysConfig.defaultSeatLockImage} alt="Seat Lock" className="w-16 h-16 object-contain rounded-full bg-slate-800/60 p-1" />
                   ) : (
-                    <div className="w-16 h-16 rounded-full bg-slate-800 flex items-center justify-center text-xs text-muted-foreground">Built-in</div>
+                    <img src="/assets/seats/lock_seat.png" alt="Seat Lock" className="w-16 h-16 object-contain rounded-full bg-slate-800/60 p-1" />
                   )}
                   <span className="text-xs text-muted-foreground mt-2 font-mono truncate max-w-[200px]">
-                    {sysConfig.defaultSeatLockImage ? 'Custom Default' : 'App Default'}
+                    {sysConfig.defaultSeatLockImage ? 'Custom Default' : 'App Default (Lock)'}
                   </span>
                 </div>
 
@@ -402,7 +405,10 @@ export default function SettingsPage() {
                     <span className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold">Available Options</span>
                     <div className="space-y-1.5 max-h-36 overflow-y-auto">
                       <div className="flex items-center justify-between p-2 rounded bg-white/5 text-xs">
-                        <span className="truncate max-w-[130px]">Built-in Default</span>
+                        <div className="flex items-center gap-2">
+                          <img src="/assets/seats/lock_seat.png" className="w-6 h-6 object-contain rounded-full bg-slate-800" alt="Built-in" />
+                          <span className="truncate max-w-[130px]">Built-in Default (Lock)</span>
+                        </div>
                         {!sysConfig.defaultSeatLockImage ? (
                           <span className="text-[10px] text-emerald-400 font-bold flex items-center gap-1"><CheckCircle2 className="h-3 w-3" /> ACTIVE</span>
                         ) : (
