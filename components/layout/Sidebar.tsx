@@ -8,6 +8,7 @@ import {
     Layers, Crown, Users, FileText, Terminal, ChevronDown, ChevronRight,
     MessageCircle, Download, ShieldCheck, Share2, Smartphone, Sparkles, Sliders, Bell, ShoppingBag, Car,
     Heart, Flame, Radio, Coins, Gem, Hash, Zap, Briefcase, Smile, Gamepad2,
+    ListTodo, Palette, CalendarCheck,
     type LucideIcon
 } from 'lucide-react';
 import { useState, useEffect } from 'react';
@@ -34,6 +35,7 @@ interface SidebarSection {
 
 const storeSubmenu: SubmenuItem[] = [
     { name: 'Store Overview', href: '/store' },
+    { name: '🎨 Room & Seat Assets (Mic, Lock, Theme)', href: '/store/room-assets' },
     { name: '🎁 Virtual Gifts (💎)', href: '/gifts' },
     { name: 'User Unique IDs', href: '/users/unique-ids' },
     { name: 'Unique ID Catalog', href: '/store/unique-ids' },
@@ -62,6 +64,8 @@ const sidebarSections: SidebarSection[] = [
         title: 'Core Console',
         items: [
             { name: 'Dashboard', href: '/', icon: LayoutDashboard },
+            { name: 'Daily Tasks & 7-Day Rewards', href: '/tasks', icon: ListTodo },
+            { name: 'Room & Seat Assets', href: '/store/room-assets', icon: Palette },
             { name: 'App Releases (APK)', href: '/app-releases', icon: Download },
             { name: 'Feature Flags', href: '/feature-flags', icon: Sliders },
             { name: 'Mini-Games Management', href: '/games', icon: Gamepad2 },
