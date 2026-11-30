@@ -20,7 +20,7 @@ import {
     DialogTitle,
     DialogDescription
 } from "@/components/ui/Dialog";
-import { CheckCircle, XCircle, Search, FileText, ExternalLink, UserPlus, Users } from "lucide-react";
+import { CheckCircle, XCircle, Search, FileText, ExternalLink, UserPlus, Users, ShieldAlert, UserMinus } from "lucide-react";
 import { toast } from 'sonner';
 import { Pagination } from '@/components/ui/Pagination';
 import { apiClient } from '@/lib/apiClient';
@@ -108,6 +108,43 @@ export default function HostsPage() {
             }
         } catch (error: any) {
             toast.error(error.message || 'Failed to reject host');
+        }
+    };
+
+    const handleBanHosting = async (hostId: string, hostName?: string) => {
+        const reason = window.prompt(`Enter reason for banning hosting privileges for ${hostName || 'host'}:`, "Violation of hosting guidelines");
+        if (reason === null) return;
+
+        try {
+            const response = await apiClient.post(`/api/agency/admin/hosts/${hostId}/ban`, { reason });
+            if (response.success) {
+                toast.success(response.message || 'Hosting privileges banned successfully');
+                fetchHosts(pagination.currentPage);
+            } else {
+                toast.error(response.message || 'Failed to ban host');
+            }
+        } catch (error: any) {
+            toast.error(error.message || 'Failed to ban hosting privileges');
+        }
+    };
+
+    const handleRemoveHost = async (hostId: string, hostName?: string) => {
+        if (!window.confirm(`Are you sure you want to remove ${hostName || 'this user'} from agency host status?`)) {
+            return;
+        }
+
+        try {
+            const response = await apiClient.post(`/api/agency/admin/hosts/${hostId}/remove`, {
+                reason: 'Removed by management admin'
+            });
+            if (response.success) {
+                toast.success(response.message || 'Host successfully removed from agency');
+                fetchHosts(pagination.currentPage);
+            } else {
+                toast.error(response.message || 'Failed to remove host');
+            }
+        } catch (error: any) {
+            toast.error(error.message || 'Failed to remove host from agency');
         }
     };
 
@@ -226,7 +263,26 @@ export default function HostsPage() {
                                                     </>
                                                 )}
                                                 {host.isApproved && (
-                                                    <span className="text-xs text-slate-500 italic">Approved</span>
+                                                    <div className="flex items-center gap-1">
+                                                        <Button
+                                                            size="sm"
+                                                            variant="outline"
+                                                            className="h-8 text-amber-500 border-amber-500/30 hover:bg-amber-500/10"
+                                                            title="Ban Hosting Privileges"
+                                                            onClick={() => handleBanHosting(String((host as any).userId || host.hostId), host.fullName)}
+                                                        >
+                                                            <ShieldAlert className="h-4 w-4" />
+                                                        </Button>
+                                                        <Button
+                                                            size="sm"
+                                                            variant="outline"
+                                                            className="h-8 text-red-500 border-red-500/30 hover:bg-red-500/10"
+                                                            title="Remove Host from Agency"
+                                                            onClick={() => handleRemoveHost(String((host as any).userId || host.hostId), host.fullName)}
+                                                        >
+                                                            <UserMinus className="h-4 w-4" />
+                                                        </Button>
+                                                    </div>
                                                 )}
                                             </div>
                                         </TableCell>

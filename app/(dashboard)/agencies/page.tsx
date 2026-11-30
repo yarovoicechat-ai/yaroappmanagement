@@ -100,6 +100,41 @@ export default function AgenciesPage() {
         }
     };
 
+    const handleBanAgency = async (agencyId: string, currentStatus: string) => {
+        const reason = window.prompt("Enter reason for banning/unbanning this agency:", "Policy violation / Admin action");
+        if (reason === null) return;
+
+        try {
+            const response = await apiClient.patch(`/api/agency/admin/agencies/${agencyId}/ban`, { reason });
+            if (response.success) {
+                toast.success(response.message || 'Agency ban status updated successfully');
+                fetchAgencies();
+            } else {
+                toast.error(response.message || 'Failed to update agency ban status');
+            }
+        } catch (error: any) {
+            toast.error(error.message || 'Failed to ban agency');
+        }
+    };
+
+    const handleDeleteAgency = async (agencyId: string, agencyName: string) => {
+        if (!window.confirm(`Are you sure you want to permanently delete agency "${agencyName}"? This action cannot be undone.`)) {
+            return;
+        }
+
+        try {
+            const response = await apiClient.delete(`/api/agency/admin/agencies/${agencyId}`);
+            if (response.success) {
+                toast.success(response.message || `Agency "${agencyName}" deleted successfully`);
+                fetchAgencies();
+            } else {
+                toast.error(response.message || 'Failed to delete agency');
+            }
+        } catch (error: any) {
+            toast.error(error.message || 'Failed to delete agency');
+        }
+    };
+
     const handleAssignHost = async () => {
         if (!selectedAgency || !hostUserId) return;
 
@@ -253,8 +288,27 @@ export default function AgenciesPage() {
                                                         size="sm"
                                                         variant="ghost"
                                                         onClick={() => handleToggleStatus(agency._id)}
+                                                        title="Toggle Active Status"
                                                     >
                                                         {agency.status === 'active' ? <ToggleRight width={22} height={22} className="text-emerald-500" /> : <ToggleLeft width={22} height={22} className="text-muted-foreground" />}
+                                                    </Button>
+                                                    <Button
+                                                        size="sm"
+                                                        variant="outline"
+                                                        onClick={() => handleBanAgency(agency._id, agency.status)}
+                                                        title="Ban Agency"
+                                                        className="text-amber-500 hover:text-amber-400 hover:bg-amber-500/10 border-amber-500/30"
+                                                    >
+                                                        <ShieldAlert size={16} />
+                                                    </Button>
+                                                    <Button
+                                                        size="sm"
+                                                        variant="outline"
+                                                        onClick={() => handleDeleteAgency(agency._id, agency.name)}
+                                                        title="Delete Agency"
+                                                        className="text-red-500 hover:text-red-400 hover:bg-red-500/10 border-red-500/30"
+                                                    >
+                                                        <Trash2 size={16} />
                                                     </Button>
                                                 </div>
                                             </TableCell>

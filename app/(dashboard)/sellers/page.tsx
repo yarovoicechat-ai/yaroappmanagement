@@ -21,8 +21,9 @@ import {
     DialogHeader,
     DialogTitle,
 } from "@/components/ui/Dialog";
-import { UserCheck, ShieldAlert, Plus, Search, DollarSign, Award, ArrowUpRight } from "lucide-react";
+import { UserCheck, ShieldAlert, Plus, Search, DollarSign, Award, ArrowUpRight, Coins } from "lucide-react";
 import { toast } from 'sonner';
+import { apiClient } from '@/lib/apiClient';
 
 export default function SellersPage() {
     const [search, setSearch] = useState('');
@@ -30,12 +31,19 @@ export default function SellersPage() {
     const [name, setName] = useState('');
     const [email, setEmail] = useState('');
     const [coinsLimit, setCoinsLimit] = useState('100000');
+
+    // Recharge Seller Coins modal states
+    const [isRechargeOpen, setIsRechargeOpen] = useState(false);
+    const [rechargeSellerId, setRechargeSellerId] = useState('');
+    const [rechargeDiamonds, setRechargeDiamonds] = useState('100000');
+    const [rechargePayableAmount, setRechargePayableAmount] = useState('0');
+    const [isRecharging, setIsRecharging] = useState(false);
     
     // Mock Sellers Data
     const [sellers, setSellers] = useState<any[]>([
-        { _id: '1', name: 'Alibaba Coin Distributor', email: 'alibaba@coins.com', code: 'SEL881', coinsSold: 4500000, balance: 1250000, status: 'active', verified: true },
-        { _id: '2', name: 'Global Recharge Hub', email: 'hub@recharge.com', code: 'SEL292', coinsSold: 8900000, balance: 54000, status: 'active', verified: true },
-        { _id: '3', name: 'Mico Agent Delhi', email: 'mico.delhi@gmail.com', code: 'SEL901', coinsSold: 1200000, balance: 8000, status: 'blocked', verified: false }
+        { _id: '1', name: 'Alibaba Coin Distributor', email: 'alibaba@coins.com', code: 'SEL881', sellerId: '10001', coinsSold: 4500000, balance: 1250000, status: 'active', verified: true },
+        { _id: '2', name: 'Global Recharge Hub', email: 'hub@recharge.com', code: 'SEL292', sellerId: '10002', coinsSold: 8900000, balance: 54000, status: 'active', verified: true },
+        { _id: '3', name: 'Mico Agent Delhi', email: 'mico.delhi@gmail.com', code: 'SEL901', sellerId: '10003', coinsSold: 1200000, balance: 8000, status: 'blocked', verified: false }
     ]);
 
     const handleCreateSeller = (e: React.FormEvent) => {
@@ -47,6 +55,7 @@ export default function SellersPage() {
             name,
             email,
             code: `SEL${Math.floor(100 + Math.random() * 900)}`,
+            sellerId: `${Math.floor(10000 + Math.random() * 90000)}`,
             coinsSold: 0,
             balance: parseInt(coinsLimit),
             status: 'active',
@@ -59,6 +68,37 @@ export default function SellersPage() {
         setName('');
         setEmail('');
         setCoinsLimit('100000');
+    };
+
+    const handleRechargeSeller = async (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!rechargeSellerId || !rechargeDiamonds) {
+            toast.error('Please enter Seller ID and Coins amount');
+            return;
+        }
+
+        try {
+            setIsRecharging(true);
+            const response = await apiClient.post('/api/admin/sellers/recharge', {
+                sellerId: rechargeSellerId.trim(),
+                diamonds: Number(rechargeDiamonds),
+                payableAmount: Number(rechargePayableAmount) || 0
+            });
+
+            if (response.success) {
+                toast.success(response.message || `Successfully credited ${Number(rechargeDiamonds).toLocaleString()} coins to Seller #${rechargeSellerId}`);
+                setIsRechargeOpen(false);
+                setRechargeSellerId('');
+                setRechargeDiamonds('100000');
+                setRechargePayableAmount('0');
+            } else {
+                toast.error(response.message || 'Failed to credit seller coins');
+            }
+        } catch (error: any) {
+            toast.error(error.message || 'Failed to credit coins to seller');
+        } finally {
+            setIsRecharging(false);
+        }
     };
 
     const handleToggleStatus = (id: string) => {
@@ -79,10 +119,16 @@ export default function SellersPage() {
                     <h2 className="text-3xl font-bold tracking-tight bg-gradient-to-r from-primary to-primary/60 bg-clip-text text-transparent">Coin Sellers</h2>
                     <p className="text-muted-foreground mt-1 font-medium">Manage default coin distribution agencies, credit limits, and sellers status</p>
                 </div>
-                <Button onClick={() => setIsAddOpen(true)} className="flex items-center gap-1.5 font-bold">
-                    <Plus size={16} />
-                    Add Seller
-                </Button>
+                <div className="flex items-center gap-2">
+                    <Button onClick={() => setIsRechargeOpen(true)} className="flex items-center gap-1.5 font-bold bg-amber-500 hover:bg-amber-600 text-black">
+                        <Coins size={16} />
+                        Recharge Seller Coins
+                    </Button>
+                    <Button onClick={() => setIsAddOpen(true)} className="flex items-center gap-1.5 font-bold">
+                        <Plus size={16} />
+                        Add Seller
+                    </Button>
+                </div>
             </div>
 
             <div className="flex items-center gap-4">
@@ -103,7 +149,7 @@ export default function SellersPage() {
                         <TableHeader>
                             <TableRow>
                                 <TableHead className="font-bold text-slate-300">Seller Agency</TableHead>
-                                <TableHead className="font-bold text-slate-300">Seller Code</TableHead>
+                                <TableHead className="font-bold text-slate-300">Seller Code / ID</TableHead>
                                 <TableHead className="font-bold text-slate-300">Email</TableHead>
                                 <TableHead className="font-bold text-slate-300">Total Coins Sold</TableHead>
                                 <TableHead className="font-bold text-slate-300">Current Credit Limit</TableHead>
@@ -120,7 +166,7 @@ export default function SellersPage() {
                                             <span>{seller.name}</span>
                                         </div>
                                     </TableCell>
-                                    <TableCell className="font-mono text-xs text-primary font-semibold">{seller.code}</TableCell>
+                                    <TableCell className="font-mono text-xs text-primary font-semibold">{seller.code} {seller.sellerId ? `(#${seller.sellerId})` : ''}</TableCell>
                                     <TableCell className="text-slate-300">{seller.email}</TableCell>
                                     <TableCell className="font-bold text-slate-200">{seller.coinsSold.toLocaleString()}</TableCell>
                                     <TableCell className="font-bold text-emerald-400">{seller.balance.toLocaleString()} coins</TableCell>
@@ -131,6 +177,18 @@ export default function SellersPage() {
                                     </TableCell>
                                     <TableCell className="text-right">
                                         <div className="flex items-center justify-end gap-2">
+                                            <Button
+                                                size="sm"
+                                                variant="outline"
+                                                onClick={() => {
+                                                    setRechargeSellerId(seller.sellerId || seller.code || '');
+                                                    setIsRechargeOpen(true);
+                                                }}
+                                                className="font-bold text-xs bg-amber-500/10 text-amber-400 border-amber-500/30 hover:bg-amber-500/20"
+                                            >
+                                                <Coins size={14} className="mr-1" />
+                                                Recharge
+                                            </Button>
                                             <Button
                                                 size="sm"
                                                 variant="outline"
@@ -147,6 +205,57 @@ export default function SellersPage() {
                     </Table>
                 </CardContent>
             </Card>
+
+            {/* Recharge Seller Coins Dialog */}
+            <Dialog open={isRechargeOpen} onOpenChange={setIsRechargeOpen}>
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle className="flex items-center gap-2 text-amber-400">
+                            <Coins size={20} />
+                            Recharge Seller Coins
+                        </DialogTitle>
+                        <DialogDescription>
+                            Credit coin stock inventory to an official Coin Seller. They can then distribute and recharge user IDs from the mobile app.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <form onSubmit={handleRechargeSeller} className="space-y-4 py-2">
+                        <div className="space-y-2">
+                            <label className="text-sm font-semibold text-slate-300">Seller User ID or Code</label>
+                            <Input
+                                placeholder="e.g. 10008 or SEL881"
+                                value={rechargeSellerId}
+                                onChange={(e) => setRechargeSellerId(e.target.value)}
+                                required
+                            />
+                        </div>
+                        <div className="space-y-2">
+                            <label className="text-sm font-semibold text-slate-300">Coins (Diamonds) to Credit</label>
+                            <Input
+                                type="number"
+                                placeholder="e.g. 500000"
+                                value={rechargeDiamonds}
+                                onChange={(e) => setRechargeDiamonds(e.target.value)}
+                                required
+                            />
+                        </div>
+                        <div className="space-y-2">
+                            <label className="text-sm font-semibold text-slate-300">Payable / Billed Amount (₹)</label>
+                            <Input
+                                type="number"
+                                placeholder="0"
+                                value={rechargePayableAmount}
+                                onChange={(e) => setRechargePayableAmount(e.target.value)}
+                            />
+                        </div>
+                        <DialogFooter>
+                            <Button type="button" variant="outline" onClick={() => setIsRechargeOpen(false)} className="font-semibold">Cancel</Button>
+                            <Button type="submit" disabled={isRecharging} className="font-bold bg-amber-500 hover:bg-amber-600 text-black">
+                                {isRecharging ? 'Crediting Coins...' : 'Confirm Recharge'}
+                            </Button>
+                        </DialogFooter>
+                    </form>
+                </DialogContent>
+            </Dialog>
 
             {/* Add Seller Modal */}
             <Dialog open={isAddOpen} onOpenChange={setIsAddOpen}>
