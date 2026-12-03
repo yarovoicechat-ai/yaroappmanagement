@@ -99,7 +99,7 @@ const compressBase64Image = (
   });
 
 export default function EventsPage() {
-  const [sectionTab, setSectionTab] = useState<'banners' | 'volunteer' | 'room-reviews'>('room-reviews');
+  const [sectionTab, setSectionTab] = useState<'banners' | 'volunteer' | 'room-reviews'>('banners');
   const [events, setEvents] = useState<ActivityEvent[]>([]);
   const [form, setForm] = useState(createInitialForm);
   const [loading, setLoading] = useState(true);
@@ -150,6 +150,15 @@ export default function EventsPage() {
     setUploadingImage(true);
     try {
       try {
+        const fd = new FormData();
+        fd.append('file', file);
+        const directRes = await apiClient.uploadFile<{ url?: string }>('/api/upload/file', fd);
+        const directUrl = directRes?.data?.url;
+        if (directRes?.success && directUrl) return directUrl;
+      } catch (directErr) {
+        console.warn('Direct event image upload fallback to Cloudinary:', directErr);
+      }
+      try {
         const cloudUrl = await uploadToCloudinary(file, 'banners');
         if (cloudUrl) return cloudUrl;
       } catch (err) {
@@ -169,8 +178,8 @@ export default function EventsPage() {
   const handleSelectImage = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (file.size > 5 * 1024 * 1024) {
-      toast.error('Image size 5MB se kam honi chahiye');
+    if (file.size > 10 * 1024 * 1024) {
+      toast.error('Image size 10MB se kam honi chahiye');
       return;
     }
     setImageFile(file);
@@ -182,8 +191,8 @@ export default function EventsPage() {
   const handleSelectEditImage = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (file.size > 5 * 1024 * 1024) {
-      toast.error('Image size 5MB se kam honi chahiye');
+    if (file.size > 10 * 1024 * 1024) {
+      toast.error('Image size 10MB se kam honi chahiye');
       return;
     }
     setEditImageFile(file);
@@ -342,18 +351,18 @@ export default function EventsPage() {
 
       <div className="flex flex-wrap items-center gap-2 border-b border-border pb-3">
         <Button
+          variant={sectionTab === 'banners' ? 'default' : 'outline'}
+          onClick={() => setSectionTab('banners')}
+        >
+          <ImageIcon className="h-4 w-4 mr-2" />
+          App Event Images (Room Sliding)
+        </Button>
+        <Button
           variant={sectionTab === 'room-reviews' ? 'default' : 'outline'}
           onClick={() => setSectionTab('room-reviews')}
         >
           <Sparkles className="h-4 w-4 mr-2" />
           Room Events (Accept / Reject)
-        </Button>
-        <Button
-          variant={sectionTab === 'banners' ? 'default' : 'outline'}
-          onClick={() => setSectionTab('banners')}
-        >
-          <ImageIcon className="h-4 w-4 mr-2" />
-          Event Banners (Sliding)
         </Button>
         <Button
           variant={sectionTab === 'volunteer' ? 'default' : 'outline'}
@@ -388,7 +397,7 @@ export default function EventsPage() {
                 <input
                   ref={fileInputRef}
                   type="file"
-                  accept="image/*"
+                  accept="image/*,.gif,.webp,.png,.jpg,.jpeg"
                   onChange={handleSelectImage}
                   className="hidden"
                 />
@@ -429,8 +438,8 @@ export default function EventsPage() {
                     className="w-full h-28 rounded-xl border-2 border-dashed border-muted-foreground/30 hover:border-primary/60 bg-muted/20 flex flex-col items-center justify-center gap-1.5 text-muted-foreground hover:text-foreground transition-colors"
                   >
                     <Upload className="h-6 w-6" />
-                    <span className="text-xs font-semibold">Click to Upload Event Image</span>
-                    <span className="text-[11px] opacity-70">PNG, JPG, WebP (Max 5MB)</span>
+                    <span className="text-xs font-semibold">Click to Upload App Event Image</span>
+                    <span className="text-[11px] opacity-70">PNG, JPG, GIF, WebP (Max 10MB)</span>
                   </button>
                 )}
                 <Input
