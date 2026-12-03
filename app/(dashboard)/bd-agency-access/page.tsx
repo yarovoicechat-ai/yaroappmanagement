@@ -50,6 +50,53 @@ export default function BdAgencyAccessPage() {
     // Action toggle loading tracking
     const [togglingType, setTogglingType] = useState<string | null>(null);
 
+    // Join Agency global options (Change Agency & Become Agency visibility in Yaro App)
+    const [agencyOptions, setAgencyOptions] = useState({
+        isChangeAgencyEnabled: true,
+        isBecomeAgencyEnabled: true,
+    });
+    const [savingOptionKey, setSavingOptionKey] = useState<string | null>(null);
+
+    const fetchAgencyOptions = useCallback(async () => {
+        try {
+            const res = await apiClient.get<any>('/api/system-config');
+            const cfg = res?.data?.data || res?.data || {};
+            setAgencyOptions({
+                isChangeAgencyEnabled: cfg.isChangeAgencyEnabled ?? true,
+                isBecomeAgencyEnabled: cfg.isBecomeAgencyEnabled ?? true,
+            });
+        } catch (err) {
+            console.warn('Could not load Join Agency options:', err);
+        }
+    }, []);
+
+    const handleToggleAgencyOption = async (feature: 'changeAgency' | 'becomeAgency', nextEnabled: boolean) => {
+        try {
+            setSavingOptionKey(feature);
+            const res = await apiClient.post<any>('/api/system-config/toggle', {
+                feature,
+                enabled: nextEnabled,
+            });
+            if (res?.success || res?.data?.success) {
+                setAgencyOptions(prev => ({
+                    ...prev,
+                    ...(feature === 'changeAgency'
+                        ? { isChangeAgencyEnabled: nextEnabled }
+                        : { isBecomeAgencyEnabled: nextEnabled }),
+                }));
+                toast.success(
+                    `${feature === 'changeAgency' ? 'Change Agency' : 'Become Agency'} option ${nextEnabled ? 'enabled' : 'hidden'} in Yaro App`
+                );
+            } else {
+                toast.error(res?.message || 'Failed to update option');
+            }
+        } catch (err: any) {
+            toast.error(err?.message || 'Failed to update Join Agency option');
+        } finally {
+            setSavingOptionKey(null);
+        }
+    };
+
     const fetchUsers = useCallback(async (query = searchQuery, filter = filterType) => {
         setLoading(true);
         try {
@@ -72,7 +119,8 @@ export default function BdAgencyAccessPage() {
 
     useEffect(() => {
         fetchUsers();
-    }, [fetchUsers]);
+        fetchAgencyOptions();
+    }, [fetchUsers, fetchAgencyOptions]);
 
     const handleSearchSubmit = (e: React.FormEvent) => {
         e.preventDefault();
@@ -177,6 +225,55 @@ export default function BdAgencyAccessPage() {
                     Refresh
                 </Button>
             </div>
+
+            {/* Join Agency Screen Options Control (Change Agency & Become Agency) */}
+            <Card className="border-emerald-500/30 shadow-sm bg-gradient-to-r from-emerald-50/60 via-white to-teal-50/50 dark:from-slate-900 dark:via-slate-900 dark:to-emerald-950/20">
+                <CardHeader className="pb-3">
+                    <CardTitle className="text-base font-semibold flex items-center gap-2">
+                        <ShieldCheck className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
+                        Join Agency Page Options Control (App Visibility)
+                    </CardTitle>
+                    <CardDescription>
+                        Control whether users see &quot;Change Agency&quot; and &quot;Become Agency&quot; options on the Join Agency confirmation page in Yaro App.
+                    </CardDescription>
+                </CardHeader>
+                <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="flex items-center justify-between p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950">
+                        <div>
+                            <div className="font-semibold text-sm text-slate-900 dark:text-slate-100">Change Agency Option</div>
+                            <p className="text-xs text-slate-500 mt-0.5">Show or hide &quot;Change Agency&quot; button in Join Agency page</p>
+                        </div>
+                        <Button
+                            size="sm"
+                            variant={agencyOptions.isChangeAgencyEnabled ? 'default' : 'outline'}
+                            disabled={savingOptionKey === 'changeAgency'}
+                            onClick={() => handleToggleAgencyOption('changeAgency', !agencyOptions.isChangeAgencyEnabled)}
+                            className={agencyOptions.isChangeAgencyEnabled ? 'bg-emerald-600 hover:bg-emerald-700 text-white' : ''}
+                        >
+                            {savingOptionKey === 'changeAgency' ? (
+                                <Loader2 className="h-4 w-4 animate-spin" />
+                            ) : agencyOptions.isChangeAgencyEnabled ? 'VISIBLE (ON)' : 'HIDDEN (OFF)'}
+                        </Button>
+                    </div>
+                    <div className="flex items-center justify-between p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950">
+                        <div>
+                            <div className="font-semibold text-sm text-slate-900 dark:text-slate-100">Become Agency Option</div>
+                            <p className="text-xs text-slate-500 mt-0.5">Show or hide &quot;Become Agency&quot; button &amp; application flow</p>
+                        </div>
+                        <Button
+                            size="sm"
+                            variant={agencyOptions.isBecomeAgencyEnabled ? 'default' : 'outline'}
+                            disabled={savingOptionKey === 'becomeAgency'}
+                            onClick={() => handleToggleAgencyOption('becomeAgency', !agencyOptions.isBecomeAgencyEnabled)}
+                            className={agencyOptions.isBecomeAgencyEnabled ? 'bg-emerald-600 hover:bg-emerald-700 text-white' : ''}
+                        >
+                            {savingOptionKey === 'becomeAgency' ? (
+                                <Loader2 className="h-4 w-4 animate-spin" />
+                            ) : agencyOptions.isBecomeAgencyEnabled ? 'VISIBLE (ON)' : 'HIDDEN (OFF)'}
+                        </Button>
+                    </div>
+                </CardContent>
+            </Card>
 
             {/* Quick User ID Lookup Card */}
             <Card className="border-indigo-500/20 shadow-sm bg-gradient-to-r from-indigo-50/50 via-white to-purple-50/50 dark:from-slate-900 dark:via-slate-900 dark:to-indigo-950/20">
