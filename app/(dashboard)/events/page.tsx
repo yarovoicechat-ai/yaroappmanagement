@@ -25,6 +25,7 @@ import { toast } from 'sonner';
 import { apiClient } from '@/lib/apiClient';
 import { uploadToCloudinary } from '@/lib/cloudinary';
 import EventVolunteerManager from '@/components/events/EventVolunteerManager';
+import RoomEventsReviewPanel from '@/components/events/RoomEventsReviewPanel';
 
 type EventStatus = 'draft' | 'published' | 'closed';
 
@@ -98,7 +99,7 @@ const compressBase64Image = (
   });
 
 export default function EventsPage() {
-  const [sectionTab, setSectionTab] = useState<'banners' | 'volunteer'>('banners');
+  const [sectionTab, setSectionTab] = useState<'banners' | 'volunteer' | 'room-reviews'>('room-reviews');
   const [events, setEvents] = useState<ActivityEvent[]>([]);
   const [form, setForm] = useState(createInitialForm);
   const [loading, setLoading] = useState(true);
@@ -341,6 +342,13 @@ export default function EventsPage() {
 
       <div className="flex flex-wrap items-center gap-2 border-b border-border pb-3">
         <Button
+          variant={sectionTab === 'room-reviews' ? 'default' : 'outline'}
+          onClick={() => setSectionTab('room-reviews')}
+        >
+          <Sparkles className="h-4 w-4 mr-2" />
+          Room Events (Accept / Reject)
+        </Button>
+        <Button
           variant={sectionTab === 'banners' ? 'default' : 'outline'}
           onClick={() => setSectionTab('banners')}
         >
@@ -356,7 +364,9 @@ export default function EventsPage() {
         </Button>
       </div>
 
-      {sectionTab === 'volunteer' ? (
+      {sectionTab === 'room-reviews' ? (
+        <RoomEventsReviewPanel />
+      ) : sectionTab === 'volunteer' ? (
         <EventVolunteerManager />
       ) : (
       <div className="grid gap-6 lg:grid-cols-[410px_1fr]">
