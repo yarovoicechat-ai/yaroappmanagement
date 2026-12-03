@@ -61,8 +61,10 @@ export const uploadToCloudinary = async (file: File, folder: string = 'general')
             formData.append('public_id', public_id);
         }
 
-        // 3. Upload to Cloudinary
-        const uploadRes = await fetch(`https://api.cloudinary.com/v1_1/${cloud_name}/image/upload`, {
+        // 3. Upload to Cloudinary (auto supports PNG, JPG, GIF, WebP, SVGA/raw)
+        const isRawFile = /\.(svga|zip|mp3|wav)$/i.test(file.name || '');
+        const resourceEndpoint = isRawFile ? 'auto' : 'image';
+        const uploadRes = await fetch(`https://api.cloudinary.com/v1_1/${cloud_name}/${resourceEndpoint}/upload`, {
             method: 'POST',
             body: formData,
         });
