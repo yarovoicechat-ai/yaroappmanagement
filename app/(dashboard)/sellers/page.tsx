@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -39,12 +39,37 @@ export default function SellersPage() {
     const [rechargePayableAmount, setRechargePayableAmount] = useState('0');
     const [isRecharging, setIsRecharging] = useState(false);
     
-    // Mock Sellers Data
-    const [sellers, setSellers] = useState<any[]>([
-        { _id: '1', name: 'Alibaba Coin Distributor', email: 'alibaba@coins.com', code: 'SEL881', sellerId: '10001', coinsSold: 4500000, balance: 1250000, status: 'active', verified: true },
-        { _id: '2', name: 'Global Recharge Hub', email: 'hub@recharge.com', code: 'SEL292', sellerId: '10002', coinsSold: 8900000, balance: 54000, status: 'active', verified: true },
-        { _id: '3', name: 'Mico Agent Delhi', email: 'mico.delhi@gmail.com', code: 'SEL901', sellerId: '10003', coinsSold: 1200000, balance: 8000, status: 'blocked', verified: false }
-    ]);
+    const [sellers, setSellers] = useState<any[]>([]);
+    const [loadingSellers, setLoadingSellers] = useState(true);
+
+    const loadSellers = useCallback(async () => {
+        try {
+            setLoadingSellers(true);
+            const res = await apiClient.get('/api/admin/sellers').catch(() => null);
+            const raw = res?.data?.sellers || (Array.isArray(res?.data) ? res.data : []);
+            if (Array.isArray(raw)) {
+                setSellers(
+                    raw.map((u: any) => ({
+                        _id: u._id,
+                        name: u.name || 'Coin Seller',
+                        email: u.email || 'N/A',
+                        code: u.employeeCode || u.specialCode || `SEL${u.userId || ''}`,
+                        sellerId: String(u.userId || ''),
+                        coinsSold: Number(u.coinsSold || 0),
+                        balance: Number(u.sellerCoins || 0),
+                        status: u.isBlocked || u.status === 'Blocked' ? 'blocked' : 'active',
+                        verified: true,
+                    }))
+                );
+            }
+        } finally {
+            setLoadingSellers(false);
+        }
+    }, []);
+
+    useEffect(() => {
+        void loadSellers();
+    }, [loadSellers]);
 
     const handleCreateSeller = (e: React.FormEvent) => {
         e.preventDefault();
@@ -91,6 +116,7 @@ export default function SellersPage() {
                 setRechargeSellerId('');
                 setRechargeDiamonds('100000');
                 setRechargePayableAmount('0');
+                void loadSellers();
             } else {
                 toast.error(response.message || 'Failed to credit seller coins');
             }
@@ -158,7 +184,19 @@ export default function SellersPage() {
                             </TableRow>
                         </TableHeader>
                         <TableBody>
-                            {sellers.filter(s => s.name.toLowerCase().includes(search.toLowerCase())).map((seller) => (
+                            {loadingSellers ? (
+                                <TableRow>
+                                    <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
+                                        Loading Coin Sellers...
+                                    </TableCell>
+                                </TableRow>
+                            ) : sellers.filter(s => s.name.toLowerCase().includes(search.toLowerCase()) || String(s.sellerId).includes(search)).length === 0 ? (
+                                <TableRow>
+                                    <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
+                                        No Coin Sellers found.
+                                    </TableCell>
+                                </TableRow>
+                            ) : sellers.filter(s => s.name.toLowerCase().includes(search.toLowerCase()) || String(s.sellerId).includes(search)).map((seller) => (
                                 <TableRow key={seller._id} className="hover:bg-muted/30">
                                     <TableCell className="font-bold text-slate-200">
                                         <div className="flex items-center gap-2">
