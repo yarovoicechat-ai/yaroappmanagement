@@ -1,32 +1,131 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Textarea } from '@/components/ui/Textarea';
-import { Calendar, Plus, Send, StopCircle, RefreshCw } from 'lucide-react';
+import {
+  Calendar,
+  Plus,
+  Send,
+  StopCircle,
+  RefreshCw,
+  Upload,
+  Image as ImageIcon,
+  Trash2,
+  Edit,
+  X,
+  Sparkles,
+  ExternalLink,
+  Sliders,
+} from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient } from '@/lib/apiClient';
+import { uploadToCloudinary } from '@/lib/cloudinary';
 
 type EventStatus = 'draft' | 'published' | 'closed';
+
 interface ActivityEvent {
-  _id: string; title: string; description: string; audience: string;
-  rewardCoins: number; startAt: string; endAt?: string;
-  status: EventStatus; recipientCount: number;
+  _id: string;
+  title: string;
+  description: string;
+  audience: string;
+  rewardCoins: number;
+  imageUrl?: string;
+  actionUrl?: string;
+  priority?: number;
+  isActive?: boolean;
+  startAt: string;
+  endAt?: string;
+  status: EventStatus;
+  recipientCount: number;
 }
 
-const initialForm = {
-  title: '', description: '', audience: 'all', rewardCoins: '0',
-  startAt: '', endAt: '', imageUrl: '', actionUrl: '', publishNow: true,
+const toLocalDatetimeInput = (iso?: string) => {
+  const date = iso ? new Date(iso) : new Date();
+  if (Number.isNaN(date.getTime())) return '';
+  const offsetMs = date.getTimezoneOffset() * 60000;
+  return new Date(date.getTime() - offsetMs).toISOString().slice(0, 16);
 };
+
+const createInitialForm = () => ({
+  title: '',
+  description: '',
+  audience: 'all',
+  rewardCoins: '0',
+  priority: '0',
+  startAt: toLocalDatetimeInput(),
+  endAt: '',
+  imageUrl: '',
+  actionUrl: '',
+  publishNow: true,
+});
+
+const compressBase64Image = (
+  base64Str: string,
+  maxWidth = 1000,
+  maxHeight = 500,
+  quality = 0.72
+): Promise<string> =>
+  new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement('canvas');
+      let { width, height } = img;
+      if (width > maxWidth) {
+        height = Math.round((height * maxWidth) / width);
+        width = maxWidth;
+      }
+      if (height > maxHeight) {
+        width = Math.round((width * maxHeight) / height);
+        height = maxHeight;
+      }
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      if (ctx) {
+        ctx.drawImage(img, 0, 0, width, height);
+        resolve(canvas.toDataURL('image/jpeg', quality));
+      } else {
+        resolve(base64Str);
+      }
+    };
+    img.onerror = () => resolve(base64Str);
+    img.src = base64Str;
+  });
 
 export default function EventsPage() {
   const [events, setEvents] = useState<ActivityEvent[]>([]);
-  const [form, setForm] = useState(initialForm);
+  const [form, setForm] = useState(createInitialForm);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+
+  // Create form image upload state
+  const [imageFile, setImageFile] = useState<File | null>(null);
+  const [imagePreview, setImagePreview] = useState('');
+  const [uploadingImage, setUploadingImage] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Edit modal state
+  const [editingEvent, setEditingEvent] = useState<{
+    _id: string;
+    title: string;
+    description: string;
+    audience: string;
+    rewardCoins: string;
+    priority: string;
+    startAt: string;
+    endAt: string;
+    imageUrl: string;
+    actionUrl: string;
+    status: EventStatus;
+  } | null>(null);
+  const [editImageFile, setEditImageFile] = useState<File | null>(null);
+  const [editImagePreview, setEditImagePreview] = useState('');
+  const [editSaving, setEditSaving] = useState(false);
+  const editFileInputRef = useRef<HTMLInputElement>(null);
 
   const loadEvents = useCallback(async () => {
     setLoading(true);
@@ -40,20 +139,83 @@ export default function EventsPage() {
     }
   }, []);
 
-  useEffect(() => { void loadEvents(); }, [loadEvents]);
+  useEffect(() => {
+    void loadEvents();
+  }, [loadEvents]);
+
+  const uploadEventImage = async (file: File): Promise<string> => {
+    setUploadingImage(true);
+    try {
+      try {
+        const cloudUrl = await uploadToCloudinary(file, 'banners');
+        if (cloudUrl) return cloudUrl;
+      } catch (err) {
+        console.warn('Cloudinary event image upload fallback to Data URL:', err);
+      }
+      const rawBase64 = await new Promise<string>((resolve) => {
+        const reader = new FileReader();
+        reader.onloadend = () => resolve(String(reader.result || ''));
+        reader.readAsDataURL(file);
+      });
+      return await compressBase64Image(rawBase64);
+    } finally {
+      setUploadingImage(false);
+    }
+  };
+
+  const handleSelectImage = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error('Image size 5MB se kam honi chahiye');
+      return;
+    }
+    setImageFile(file);
+    const reader = new FileReader();
+    reader.onload = (ev) => setImagePreview(String(ev.target?.result || ''));
+    reader.readAsDataURL(file);
+  };
+
+  const handleSelectEditImage = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error('Image size 5MB se kam honi chahiye');
+      return;
+    }
+    setEditImageFile(file);
+    const reader = new FileReader();
+    reader.onload = (ev) => setEditImagePreview(String(ev.target?.result || ''));
+    reader.readAsDataURL(file);
+  };
 
   const createEvent = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!form.title.trim()) {
+      toast.error('Event title zaroori hai');
+      return;
+    }
     setSaving(true);
     try {
+      let finalImageUrl = form.imageUrl.trim();
+      if (imageFile) {
+        finalImageUrl = await uploadEventImage(imageFile);
+      }
+
       const res = await apiClient.post<ActivityEvent>('/api/admin/events', {
         ...form,
+        description: form.description.trim() || form.title.trim(),
+        imageUrl: finalImageUrl,
         rewardCoins: Number(form.rewardCoins) || 0,
-        startAt: new Date(form.startAt).toISOString(),
+        priority: Number(form.priority) || 0,
+        startAt: form.startAt ? new Date(form.startAt).toISOString() : new Date().toISOString(),
         endAt: form.endAt ? new Date(form.endAt).toISOString() : undefined,
       });
-      toast.success(res.message);
-      setForm(initialForm);
+      toast.success(res.message || 'Event saved');
+      setForm(createInitialForm());
+      setImageFile(null);
+      setImagePreview('');
+      if (fileInputRef.current) fileInputRef.current.value = '';
       await loadEvents();
     } catch (error: any) {
       toast.error(error?.message || 'Event save nahi hua');
@@ -62,12 +224,66 @@ export default function EventsPage() {
     }
   };
 
+  const openEditModal = (event: ActivityEvent) => {
+    setEditingEvent({
+      _id: event._id,
+      title: event.title || '',
+      description: event.description || '',
+      audience: event.audience || 'all',
+      rewardCoins: String(event.rewardCoins || 0),
+      priority: String(event.priority || 0),
+      startAt: toLocalDatetimeInput(event.startAt),
+      endAt: event.endAt ? toLocalDatetimeInput(event.endAt) : '',
+      imageUrl: event.imageUrl || '',
+      actionUrl: event.actionUrl || '',
+      status: event.status,
+    });
+    setEditImageFile(null);
+    setEditImagePreview(event.imageUrl || '');
+  };
+
+  const saveEditedEvent = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingEvent) return;
+    setEditSaving(true);
+    try {
+      let finalImageUrl = editingEvent.imageUrl.trim();
+      if (editImageFile) {
+        finalImageUrl = await uploadEventImage(editImageFile);
+      }
+
+      const res = await apiClient.patch<ActivityEvent>(`/api/admin/events/${editingEvent._id}`, {
+        title: editingEvent.title.trim(),
+        description: editingEvent.description.trim() || editingEvent.title.trim(),
+        audience: editingEvent.audience,
+        rewardCoins: Number(editingEvent.rewardCoins) || 0,
+        priority: Number(editingEvent.priority) || 0,
+        imageUrl: finalImageUrl,
+        actionUrl: editingEvent.actionUrl.trim(),
+        startAt: editingEvent.startAt ? new Date(editingEvent.startAt).toISOString() : undefined,
+        endAt: editingEvent.endAt ? new Date(editingEvent.endAt).toISOString() : '',
+        status: editingEvent.status,
+      });
+      toast.success(res.message || 'Event updated');
+      setEditingEvent(null);
+      setEditImageFile(null);
+      setEditImagePreview('');
+      await loadEvents();
+    } catch (error: any) {
+      toast.error(error?.message || 'Event update failed');
+    } finally {
+      setEditSaving(false);
+    }
+  };
+
   const publish = async (id: string) => {
     try {
       const res = await apiClient.post(`/api/admin/events/${id}/publish`);
       toast.success(res.message);
       await loadEvents();
-    } catch (error: any) { toast.error(error?.message || 'Publish failed'); }
+    } catch (error: any) {
+      toast.error(error?.message || 'Publish failed');
+    }
   };
 
   const close = async (id: string) => {
@@ -76,77 +292,480 @@ export default function EventsPage() {
       const res = await apiClient.patch(`/api/admin/events/${id}/close`);
       toast.success(res.message);
       await loadEvents();
-    } catch (error: any) { toast.error(error?.message || 'Close failed'); }
+    } catch (error: any) {
+      toast.error(error?.message || 'Close failed');
+    }
   };
+
+  const deleteEvent = async (id: string) => {
+    if (!confirm('Is event ko permanently delete karna hai?')) return;
+    try {
+      const res = await apiClient.delete(`/api/admin/events/${id}`);
+      toast.success(res.message || 'Event deleted');
+      await loadEvents();
+    } catch (error: any) {
+      toast.error(error?.message || 'Delete failed');
+    }
+  };
+
+  const activeLiveEvents = events.filter((ev) => ev.status === 'published' && ev.isActive !== false);
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-3xl font-bold tracking-tight">Activity Events</h2>
-          <p className="text-muted-foreground mt-1">Create, schedule and publish events to the app Activity feed.</p>
+          <h2 className="text-3xl font-bold tracking-tight flex items-center gap-2">
+            <Sparkles className="h-7 w-7 text-amber-500" />
+            Activity &amp; Room Events
+          </h2>
+          <p className="text-muted-foreground mt-1">
+            Upload event banner images &amp; publish events. Multiple published events automatically slide like banners inside the app!
+          </p>
         </div>
-        <Button variant="outline" onClick={() => void loadEvents()}><RefreshCw className="h-4 w-4 mr-2" />Refresh</Button>
+        <div className="flex items-center gap-2">
+          <Badge variant={activeLiveEvents.length > 0 ? 'success' : 'secondary'} className="px-3 py-1.5 text-xs">
+            {activeLiveEvents.length > 1
+              ? `${activeLiveEvents.length} Live Events — Auto-Sliding`
+              : activeLiveEvents.length === 1
+                ? '1 Live Event Active'
+                : 'No Live Events'}
+          </Badge>
+          <Button variant="outline" onClick={() => void loadEvents()}>
+            <RefreshCw className="h-4 w-4 mr-2" />
+            Refresh
+          </Button>
+        </div>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[380px_1fr]">
+      <div className="grid gap-6 lg:grid-cols-[410px_1fr]">
         <Card className="glass-card h-fit">
-          <CardHeader><CardTitle className="flex gap-2"><Plus className="h-5 w-5" />Create Event</CardTitle></CardHeader>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Plus className="h-5 w-5" />
+              Create Event Banner
+            </CardTitle>
+          </CardHeader>
           <CardContent>
             <form onSubmit={createEvent} className="space-y-3">
-              <Input placeholder="Event title" maxLength={120} required value={form.title} onChange={e => setForm({ ...form, title: e.target.value })} />
-              <Textarea placeholder="Activity message / event details" maxLength={2000} rows={5} required value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} />
-              <div className="grid grid-cols-2 gap-3">
-                <select className="h-10 rounded-md border border-input bg-background px-3 text-sm" value={form.audience} onChange={e => setForm({ ...form, audience: e.target.value })}>
-                  <option value="all">All users</option><option value="users">Viewers only</option>
-                  <option value="hosts">Hosts only</option><option value="verified">Verified only</option>
-                </select>
-                <Input type="number" min="0" placeholder="Reward coins" value={form.rewardCoins} onChange={e => setForm({ ...form, rewardCoins: e.target.value })} />
+              {/* Event Image Upload Box */}
+              <div className="space-y-2">
+                <label className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5">
+                  <ImageIcon className="h-3.5 w-3.5" />
+                  Event Banner Image (Voice Room &amp; Event Slider)
+                </label>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*"
+                  onChange={handleSelectImage}
+                  className="hidden"
+                />
+                {imagePreview || form.imageUrl ? (
+                  <div className="relative rounded-xl overflow-hidden border border-border bg-muted/30">
+                    <img
+                      src={imagePreview || form.imageUrl}
+                      alt="Event preview"
+                      className="w-full h-36 object-cover"
+                    />
+                    <div className="absolute top-2 right-2 flex gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => fileInputRef.current?.click()}
+                        className="px-2.5 py-1 rounded-md bg-black/70 text-white text-xs font-medium hover:bg-black/90"
+                      >
+                        Change
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setImageFile(null);
+                          setImagePreview('');
+                          setForm((prev) => ({ ...prev, imageUrl: '' }));
+                          if (fileInputRef.current) fileInputRef.current.value = '';
+                        }}
+                        className="p-1 rounded-md bg-rose-600/90 text-white hover:bg-rose-700"
+                        title="Remove image"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="w-full h-28 rounded-xl border-2 border-dashed border-muted-foreground/30 hover:border-primary/60 bg-muted/20 flex flex-col items-center justify-center gap-1.5 text-muted-foreground hover:text-foreground transition-colors"
+                  >
+                    <Upload className="h-6 w-6" />
+                    <span className="text-xs font-semibold">Click to Upload Event Image</span>
+                    <span className="text-[11px] opacity-70">PNG, JPG, WebP (Max 5MB)</span>
+                  </button>
+                )}
+                <Input
+                  placeholder="Or paste Image URL (optional)"
+                  value={form.imageUrl}
+                  onChange={(e) => {
+                    setImageFile(null);
+                    setImagePreview(e.target.value);
+                    setForm({ ...form, imageUrl: e.target.value });
+                  }}
+                />
               </div>
-              <label className="block text-xs text-muted-foreground">Start date & time</label>
-              <Input type="datetime-local" required value={form.startAt} onChange={e => setForm({ ...form, startAt: e.target.value })} />
-              <label className="block text-xs text-muted-foreground">End date & time (optional)</label>
-              <Input type="datetime-local" value={form.endAt} onChange={e => setForm({ ...form, endAt: e.target.value })} />
-              <Input placeholder="Image URL (optional)" value={form.imageUrl} onChange={e => setForm({ ...form, imageUrl: e.target.value })} />
-              <Input placeholder="Action URL (optional)" value={form.actionUrl} onChange={e => setForm({ ...form, actionUrl: e.target.value })} />
-              <label className="flex items-center gap-2 text-sm">
-                <input type="checkbox" checked={form.publishNow} onChange={e => setForm({ ...form, publishNow: e.target.checked })} />
-                Publish now and send Activity message
+
+              <Input
+                placeholder="Event title *"
+                maxLength={120}
+                required
+                value={form.title}
+                onChange={(e) => setForm({ ...form, title: e.target.value })}
+              />
+              <Textarea
+                placeholder="Activity message / event details (optional)"
+                maxLength={2000}
+                rows={3}
+                value={form.description}
+                onChange={(e) => setForm({ ...form, description: e.target.value })}
+              />
+
+              <div className="grid grid-cols-3 gap-2">
+                <div>
+                  <label className="block text-[11px] text-muted-foreground mb-1">Audience</label>
+                  <select
+                    className="w-full h-10 rounded-md border border-input bg-background px-2 text-xs"
+                    value={form.audience}
+                    onChange={(e) => setForm({ ...form, audience: e.target.value })}
+                  >
+                    <option value="all">All users</option>
+                    <option value="users">Viewers</option>
+                    <option value="hosts">Hosts</option>
+                    <option value="verified">Verified</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[11px] text-muted-foreground mb-1">Reward Coins</label>
+                  <Input
+                    type="number"
+                    min="0"
+                    placeholder="0"
+                    value={form.rewardCoins}
+                    onChange={(e) => setForm({ ...form, rewardCoins: e.target.value })}
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] text-muted-foreground mb-1">Slide Priority</label>
+                  <Input
+                    type="number"
+                    placeholder="0"
+                    value={form.priority}
+                    onChange={(e) => setForm({ ...form, priority: e.target.value })}
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block text-[11px] text-muted-foreground mb-1">Start date &amp; time</label>
+                  <Input
+                    type="datetime-local"
+                    required
+                    value={form.startAt}
+                    onChange={(e) => setForm({ ...form, startAt: e.target.value })}
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] text-muted-foreground mb-1">End date (optional)</label>
+                  <Input
+                    type="datetime-local"
+                    value={form.endAt}
+                    onChange={(e) => setForm({ ...form, endAt: e.target.value })}
+                  />
+                </div>
+              </div>
+
+              <Input
+                placeholder="Action URL or App Screen (optional)"
+                value={form.actionUrl}
+                onChange={(e) => setForm({ ...form, actionUrl: e.target.value })}
+              />
+
+              <label className="flex items-center gap-2 text-sm cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={form.publishNow}
+                  onChange={(e) => setForm({ ...form, publishNow: e.target.checked })}
+                />
+                Publish now &amp; show live in app slider
               </label>
-              <Button className="w-full" disabled={saving}>{saving ? 'Saving…' : form.publishNow ? 'Create & Publish' : 'Save Draft'}</Button>
+
+              <Button className="w-full" disabled={saving || uploadingImage}>
+                {uploadingImage
+                  ? 'Uploading Image…'
+                  : saving
+                    ? 'Saving…'
+                    : form.publishNow
+                      ? 'Create & Publish Event'
+                      : 'Save Draft'}
+              </Button>
             </form>
           </CardContent>
         </Card>
 
         <div className="space-y-3">
-          {loading ? <Card><CardContent className="p-8 text-center">Loading events…</CardContent></Card> :
-            events.length === 0 ? <Card><CardContent className="p-8 text-center text-muted-foreground">No events created yet.</CardContent></Card> :
-            events.map(event => (
-              <Card key={event._id} className="glass-card">
-                <CardContent className="p-5">
-                  <div className="flex justify-between gap-4">
-                    <div className="space-y-2">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <h3 className="font-bold text-lg">{event.title}</h3>
-                        <Badge variant={event.status === 'published' ? 'success' : event.status === 'closed' ? 'secondary' : 'default'}>{event.status}</Badge>
-                      </div>
-                      <p className="text-sm text-muted-foreground whitespace-pre-wrap">{event.description}</p>
-                      <div className="flex flex-wrap gap-3 text-xs text-muted-foreground">
-                        <span>Audience: {event.audience}</span><span>Reward: {event.rewardCoins.toLocaleString()} coins</span>
-                        <span>Recipients: {event.recipientCount || 0}</span>
-                        <span><Calendar className="inline h-3 w-3 mr-1" />{new Date(event.startAt).toLocaleString()}</span>
+          {loading ? (
+            <Card>
+              <CardContent className="p-8 text-center">Loading events…</CardContent>
+            </Card>
+          ) : events.length === 0 ? (
+            <Card>
+              <CardContent className="p-8 text-center text-muted-foreground">
+                No events created yet. Upload an event image on the left to start!
+              </CardContent>
+            </Card>
+          ) : (
+            events.map((event) => (
+              <Card key={event._id} className="glass-card overflow-hidden">
+                <CardContent className="p-4">
+                  <div className="flex flex-col sm:flex-row gap-4 justify-between">
+                    <div className="flex gap-4 flex-1 min-w-0">
+                      {event.imageUrl ? (
+                        <img
+                          src={event.imageUrl}
+                          alt={event.title}
+                          className="w-32 h-24 rounded-xl object-cover border border-border shrink-0 bg-muted"
+                        />
+                      ) : (
+                        <div className="w-32 h-24 rounded-xl border border-dashed border-border bg-muted/30 flex flex-col items-center justify-center text-muted-foreground shrink-0">
+                          <ImageIcon className="h-6 w-6 opacity-50" />
+                          <span className="text-[10px] mt-1">No Image</span>
+                        </div>
+                      )}
+                      <div className="space-y-1.5 min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h3 className="font-bold text-base truncate">{event.title}</h3>
+                          <Badge
+                            variant={
+                              event.status === 'published'
+                                ? 'success'
+                                : event.status === 'closed'
+                                  ? 'secondary'
+                                  : 'default'
+                            }
+                          >
+                            {event.status}
+                          </Badge>
+                          <Badge variant="outline" className="text-[10px]">
+                            <Sliders className="h-3 w-3 mr-1" />
+                            Priority {event.priority ?? 0}
+                          </Badge>
+                        </div>
+                        <p className="text-sm text-muted-foreground line-clamp-2 whitespace-pre-wrap">
+                          {event.description}
+                        </p>
+                        <div className="flex flex-wrap gap-3 text-xs text-muted-foreground pt-1">
+                          <span>Audience: {event.audience}</span>
+                          <span>Reward: {(event.rewardCoins || 0).toLocaleString()} coins</span>
+                          <span>Recipients: {event.recipientCount || 0}</span>
+                          <span>
+                            <Calendar className="inline h-3 w-3 mr-1" />
+                            {new Date(event.startAt).toLocaleString()}
+                          </span>
+                          {event.actionUrl ? (
+                            <span className="inline-flex items-center gap-1 text-primary">
+                              <ExternalLink className="h-3 w-3" />
+                              {event.actionUrl}
+                            </span>
+                          ) : null}
+                        </div>
                       </div>
                     </div>
-                    <div className="flex gap-2 h-fit">
-                      {event.status === 'draft' && <Button size="sm" onClick={() => void publish(event._id)}><Send className="h-4 w-4 mr-1" />Publish</Button>}
-                      {event.status !== 'closed' && <Button size="sm" variant="outline" onClick={() => void close(event._id)}><StopCircle className="h-4 w-4 mr-1" />Close</Button>}
+
+                    <div className="flex flex-wrap sm:flex-col gap-1.5 h-fit shrink-0">
+                      {event.status === 'draft' && (
+                        <Button size="sm" onClick={() => void publish(event._id)}>
+                          <Send className="h-3.5 w-3.5 mr-1" />
+                          Publish
+                        </Button>
+                      )}
+                      <Button size="sm" variant="outline" onClick={() => openEditModal(event)}>
+                        <Edit className="h-3.5 w-3.5 mr-1" />
+                        Edit
+                      </Button>
+                      {event.status !== 'closed' && (
+                        <Button size="sm" variant="outline" onClick={() => void close(event._id)}>
+                          <StopCircle className="h-3.5 w-3.5 mr-1" />
+                          Close
+                        </Button>
+                      )}
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="text-rose-500 hover:text-rose-600"
+                        onClick={() => void deleteEvent(event._id)}
+                      >
+                        <Trash2 className="h-3.5 w-3.5 mr-1" />
+                        Delete
+                      </Button>
                     </div>
                   </div>
                 </CardContent>
               </Card>
-            ))}
+            ))
+          )}
         </div>
       </div>
+
+      {/* Edit Event Modal */}
+      {editingEvent ? (
+        <div className="fixed inset-0 z-50 bg-black/65 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl bg-card border border-border p-6 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between border-b border-border pb-3">
+              <h3 className="text-lg font-bold">Edit Event &amp; Image</h3>
+              <button
+                type="button"
+                onClick={() => setEditingEvent(null)}
+                className="p-1.5 rounded-lg hover:bg-muted"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <form onSubmit={saveEditedEvent} className="space-y-3">
+              <input
+                ref={editFileInputRef}
+                type="file"
+                accept="image/*"
+                onChange={handleSelectEditImage}
+                className="hidden"
+              />
+              {editImagePreview || editingEvent.imageUrl ? (
+                <div className="relative rounded-xl overflow-hidden border border-border">
+                  <img
+                    src={editImagePreview || editingEvent.imageUrl}
+                    alt="Edit preview"
+                    className="w-full h-40 object-cover"
+                  />
+                  <div className="absolute top-2 right-2 flex gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => editFileInputRef.current?.click()}
+                      className="px-2.5 py-1 rounded-md bg-black/75 text-white text-xs font-medium"
+                    >
+                      Change Image
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditImageFile(null);
+                        setEditImagePreview('');
+                        setEditingEvent({ ...editingEvent, imageUrl: '' });
+                      }}
+                      className="p-1 rounded-md bg-rose-600 text-white"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => editFileInputRef.current?.click()}
+                  className="w-full h-28 rounded-xl border-2 border-dashed border-muted-foreground/30 flex flex-col items-center justify-center gap-1 text-muted-foreground hover:text-foreground"
+                >
+                  <Upload className="h-5 w-5" />
+                  <span className="text-xs font-semibold">Upload Event Banner Image</span>
+                </button>
+              )}
+
+              <Input
+                placeholder="Image URL (optional)"
+                value={editingEvent.imageUrl}
+                onChange={(e) => {
+                  setEditImageFile(null);
+                  setEditImagePreview(e.target.value);
+                  setEditingEvent({ ...editingEvent, imageUrl: e.target.value });
+                }}
+              />
+              <Input
+                placeholder="Event Title *"
+                required
+                value={editingEvent.title}
+                onChange={(e) => setEditingEvent({ ...editingEvent, title: e.target.value })}
+              />
+              <Textarea
+                placeholder="Event description"
+                rows={3}
+                value={editingEvent.description}
+                onChange={(e) => setEditingEvent({ ...editingEvent, description: e.target.value })}
+              />
+              <div className="grid grid-cols-3 gap-2">
+                <div>
+                  <label className="block text-[11px] text-muted-foreground mb-1">Status</label>
+                  <select
+                    className="w-full h-10 rounded-md border border-input bg-background px-2 text-xs"
+                    value={editingEvent.status}
+                    onChange={(e) =>
+                      setEditingEvent({ ...editingEvent, status: e.target.value as EventStatus })
+                    }
+                  >
+                    <option value="published">Published (Live)</option>
+                    <option value="draft">Draft</option>
+                    <option value="closed">Closed</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[11px] text-muted-foreground mb-1">Reward Coins</label>
+                  <Input
+                    type="number"
+                    min="0"
+                    value={editingEvent.rewardCoins}
+                    onChange={(e) => setEditingEvent({ ...editingEvent, rewardCoins: e.target.value })}
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] text-muted-foreground mb-1">Priority</label>
+                  <Input
+                    type="number"
+                    value={editingEvent.priority}
+                    onChange={(e) => setEditingEvent({ ...editingEvent, priority: e.target.value })}
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block text-[11px] text-muted-foreground mb-1">Start date</label>
+                  <Input
+                    type="datetime-local"
+                    value={editingEvent.startAt}
+                    onChange={(e) => setEditingEvent({ ...editingEvent, startAt: e.target.value })}
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] text-muted-foreground mb-1">End date</label>
+                  <Input
+                    type="datetime-local"
+                    value={editingEvent.endAt}
+                    onChange={(e) => setEditingEvent({ ...editingEvent, endAt: e.target.value })}
+                  />
+                </div>
+              </div>
+              <Input
+                placeholder="Action URL or Screen (optional)"
+                value={editingEvent.actionUrl}
+                onChange={(e) => setEditingEvent({ ...editingEvent, actionUrl: e.target.value })}
+              />
+
+              <div className="flex justify-end gap-2 pt-2">
+                <Button type="button" variant="outline" onClick={() => setEditingEvent(null)}>
+                  Cancel
+                </Button>
+                <Button type="submit" disabled={editSaving || uploadingImage}>
+                  {uploadingImage ? 'Uploading…' : editSaving ? 'Saving…' : 'Save Changes'}
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }
