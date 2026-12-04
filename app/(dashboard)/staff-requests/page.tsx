@@ -12,13 +12,24 @@ type StaffRequest = {
   role?: string;
   requestType?: string;
   status: string;
+  inviterName?: string;
+  inviterCode?: string;
+  referralCode?: string;
+  referralOwner?: string;
+  submittedBy?: { _id?: string; name?: string; email?: string; referralCode?: string };
   data?: {
     role?: string;
     name?: string;
     fullName?: string;
+    gender?: string;
     email?: string;
     phoneNumber?: string;
     mobile?: string;
+    phone?: string;
+    whatsappNumber?: string;
+    invitedBy?: string;
+    invitedByName?: string;
+    referralCode?: string;
     yaroId?: string;
     userId?: string | number;
     [key: string]: any;
@@ -27,6 +38,26 @@ type StaffRequest = {
   currentStepIndex?: number;
   workflowSteps?: string[];
   createdAt?: string;
+};
+
+const resolveInviterLabel = (request: StaffRequest) => {
+  const name = String(
+    request.inviterName ||
+    request.submittedBy?.name ||
+    request.data?.invitedByName ||
+    request.referralOwner ||
+    request.data?.invitedBy ||
+    ''
+  ).trim();
+  const code = String(
+    request.inviterCode ||
+    request.submittedBy?.referralCode ||
+    request.referralCode ||
+    request.data?.referralCode ||
+    ''
+  ).trim();
+  if (name) return code && !name.includes(code) ? `${name} (${code})` : name;
+  return code || 'Direct / Organic';
 };
 type RequestListPayload = { data?: StaffRequest[]; pagination?: { totalPages?: number } };
 
@@ -104,6 +135,10 @@ export default function StaffApprovalRequestsPage() {
       request.data?.name,
       request.data?.fullName,
       request.data?.email,
+      request.data?.phoneNumber,
+      request.data?.mobile,
+      request.data?.gender,
+      resolveInviterLabel(request),
       request.role,
       request.requestType,
     ].some((value) => String(value || '').toLowerCase().includes(query)));
@@ -197,12 +232,20 @@ export default function StaffApprovalRequestsPage() {
           {filteredRequests.map((request) => {
             const stage = getApprovalStage(request);
             const applicant = request.data?.name || request.data?.fullName || 'Applicant';
+            const inviterLabel = resolveInviterLabel(request);
+            const genderLabel = request.data?.gender || '—';
+            const mobileLabel = request.data?.phoneNumber || request.data?.mobile || request.data?.phone || request.data?.whatsappNumber || '—';
+            const emailLabel = request.data?.email || '—';
             return (
               <button key={request._id} onClick={() => { setSelected(request); setRejectionReason(''); setComments(''); }} className={`w-full rounded-xl border p-4 text-left transition ${selected?._id === request._id ? 'border-cyan-400/70 bg-cyan-500/10' : 'border-slate-800 bg-slate-950/40 hover:border-slate-600'}`}>
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <p className="font-semibold text-white">{applicant}</p>
-                    <p className="mt-1 text-xs text-slate-400">{request.role || request.requestType} · {request.data?.email || 'No email provided'}</p>
+                    <p className="mt-1 text-xs text-indigo-300">Invited By: {inviterLabel}</p>
+                    <p className="mt-1 text-xs text-slate-400">
+                      {request.role || request.requestType} · Gender: <span className="capitalize text-slate-200">{genderLabel}</span> · Mobile: <span className="text-slate-200">{mobileLabel}</span>
+                    </p>
+                    <p className="mt-0.5 text-xs text-slate-400">Email: {emailLabel}</p>
                   </div>
                   <span className="rounded-full border border-amber-400/20 bg-amber-400/10 px-2.5 py-1 text-[11px] font-semibold text-amber-300">{stage.label}</span>
                 </div>
@@ -229,10 +272,27 @@ export default function StaffApprovalRequestsPage() {
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Applicant</p>
                 <h2 className="mt-1 text-xl font-bold text-white">{selected.data?.name || selected.data?.fullName || 'Applicant'}</h2>
-                <p className="mt-1 text-sm text-slate-400">
-                  {selected.data?.email || 'No email'} · {selected.data?.phoneNumber || selected.data?.mobile || 'No phone'}
-                  {(selected.data?.yaroId || selected.data?.userId) ? ` · Yaro ID: ${selected.data?.yaroId || selected.data?.userId}` : ''}
-                </p>
+                <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                  <div className="rounded-lg border border-slate-800 bg-slate-900/60 p-2.5">
+                    <span className="text-slate-500 block">Invited By</span>
+                    <span className="font-semibold text-indigo-300">{resolveInviterLabel(selected)}</span>
+                  </div>
+                  <div className="rounded-lg border border-slate-800 bg-slate-900/60 p-2.5">
+                    <span className="text-slate-500 block">Gender</span>
+                    <span className="font-semibold text-slate-200 capitalize">{selected.data?.gender || '—'}</span>
+                  </div>
+                  <div className="rounded-lg border border-slate-800 bg-slate-900/60 p-2.5">
+                    <span className="text-slate-500 block">Mobile Number</span>
+                    <span className="font-semibold text-slate-200 font-mono">{selected.data?.phoneNumber || selected.data?.mobile || selected.data?.phone || selected.data?.whatsappNumber || '—'}</span>
+                  </div>
+                  <div className="rounded-lg border border-slate-800 bg-slate-900/60 p-2.5">
+                    <span className="text-slate-500 block">Email</span>
+                    <span className="font-semibold text-slate-200 break-all">{selected.data?.email || '—'}</span>
+                  </div>
+                </div>
+                {(selected.data?.yaroId || selected.data?.userId) ? (
+                  <p className="mt-2 text-xs text-slate-400">Yaro ID: {selected.data?.yaroId || selected.data?.userId}</p>
+                ) : null}
               </div>
               <div className="space-y-2 rounded-lg border border-slate-800 p-4">
                 {(selected.workflowSteps && selected.workflowSteps.length > 0
