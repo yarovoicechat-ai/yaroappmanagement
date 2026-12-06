@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
+import { Switch } from "@/components/ui/Switch";
 import {
     Table,
     TableBody,
@@ -41,6 +42,8 @@ export default function SellersPage() {
     
     const [sellers, setSellers] = useState<any[]>([]);
     const [loadingSellers, setLoadingSellers] = useState(true);
+    const [isOfflineCoinEnabled, setIsOfflineCoinEnabled] = useState(true);
+    const [togglingOfflineCoin, setTogglingOfflineCoin] = useState(false);
 
     const loadSellers = useCallback(async () => {
         try {
@@ -69,7 +72,28 @@ export default function SellersPage() {
 
     useEffect(() => {
         void loadSellers();
+        apiClient.get<any>('/api/system-config/public')
+            .then((res) => {
+                if (res?.data?.isOfflineCoinEnabled !== undefined) {
+                    setIsOfflineCoinEnabled(Boolean(res.data.isOfflineCoinEnabled));
+                }
+            })
+            .catch(() => {});
     }, [loadSellers]);
+
+    const handleToggleOfflineCoinVisibility = async () => {
+        try {
+            setTogglingOfflineCoin(true);
+            const next = !isOfflineCoinEnabled;
+            await apiClient.post('/api/system-config/toggle', { feature: 'offlineCoin', enabled: next });
+            setIsOfflineCoinEnabled(next);
+            toast.success(`Offline Coin option in mobile app is now ${next ? 'VISIBLE' : 'HIDDEN'}`);
+        } catch (err: any) {
+            toast.error(err?.message || 'Failed to update Offline Coin visibility');
+        } finally {
+            setTogglingOfflineCoin(false);
+        }
+    };
 
     const handleCreateSeller = (e: React.FormEvent) => {
         e.preventDefault();
@@ -156,6 +180,27 @@ export default function SellersPage() {
                     </Button>
                 </div>
             </div>
+
+            <Card className="glass-card border-amber-500/20">
+                <CardContent className="p-4 flex items-center justify-between gap-4">
+                    <div>
+                        <p className="text-sm font-bold text-slate-100">Show &quot;Offline Coin&quot; Option in Mobile App</p>
+                        <p className="text-xs text-muted-foreground">
+                            Turn OFF to hide Offline Coin sellers from Wallet &amp; Me screens in the mobile app.
+                        </p>
+                    </div>
+                    <div className="flex items-center gap-3">
+                        <Badge variant={isOfflineCoinEnabled ? 'success' : 'secondary'}>
+                            {isOfflineCoinEnabled ? 'Visible in App' : 'Hidden in App'}
+                        </Badge>
+                        <Switch
+                            checked={isOfflineCoinEnabled}
+                            disabled={togglingOfflineCoin}
+                            onCheckedChange={handleToggleOfflineCoinVisibility}
+                        />
+                    </div>
+                </CardContent>
+            </Card>
 
             <div className="flex items-center gap-4">
                 <div className="relative flex-1 max-w-sm">

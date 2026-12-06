@@ -57,6 +57,7 @@ export default function SettingsPage() {
     isCpEnabled: false,
     isInviteEarnEnabled: false,
     isDailyTaskEnabled: true,
+    isOfflineCoinEnabled: true,
     defaultSeatMicImage: '',
     defaultSeatLockImage: '',
     defaultRoomThemeImage: '',
@@ -87,6 +88,7 @@ export default function SettingsPage() {
           isCpEnabled: Boolean(d.isCpEnabled),
           isInviteEarnEnabled: Boolean(d.isInviteEarnEnabled),
           isDailyTaskEnabled: d.isDailyTaskEnabled !== undefined ? Boolean(d.isDailyTaskEnabled) : true,
+          isOfflineCoinEnabled: d.isOfflineCoinEnabled !== undefined ? Boolean(d.isOfflineCoinEnabled) : true,
           defaultSeatMicImage: d.defaultSeatMicImage || '',
           defaultSeatLockImage: d.defaultSeatLockImage || '',
           defaultRoomThemeImage: d.defaultRoomThemeImage || '',
@@ -106,9 +108,17 @@ export default function SettingsPage() {
       await apiClient.post('/api/system-config/toggle', { feature, enabled: next });
       setSysConfig(prev => ({
         ...prev,
-        [feature === 'family' ? 'isFamilyEnabled' : feature === 'cp' ? 'isCpEnabled' : feature === 'inviteEarn' ? 'isInviteEarnEnabled' : 'isDailyTaskEnabled']: next,
+        [feature === 'family'
+          ? 'isFamilyEnabled'
+          : feature === 'cp'
+            ? 'isCpEnabled'
+            : feature === 'inviteEarn'
+              ? 'isInviteEarnEnabled'
+              : feature === 'offlineCoin'
+                ? 'isOfflineCoinEnabled'
+                : 'isDailyTaskEnabled']: next,
       }));
-      toast.success(`${feature === 'family' ? 'Family Guild' : feature === 'cp' ? 'CP Space' : feature === 'inviteEarn' ? 'Invite & Earn' : 'Daily Task'} visibility updated`);
+      toast.success(`${feature === 'family' ? 'Family Guild' : feature === 'cp' ? 'CP Space' : feature === 'inviteEarn' ? 'Invite & Earn' : feature === 'offlineCoin' ? 'Offline Coin Option' : 'Daily Task'} visibility updated`);
     } catch (err: any) {
       toast.error(err?.message || 'Feature toggle failed');
     }
@@ -285,6 +295,12 @@ export default function SettingsPage() {
               help="Mobile app me Daily Task floating button & pop-up entrance ko LIVE ya HIDE karta hai."
               checked={sysConfig.isDailyTaskEnabled}
               onChange={() => toggleFeature('dailyTask', sysConfig.isDailyTaskEnabled)}
+            />
+            <Toggle
+              label="Offline Coin Sellers (Wallet)"
+              help="Mobile app ke Wallet aur Me screen me Offline Coin option ko LIVE ya HIDE karta hai."
+              checked={sysConfig.isOfflineCoinEnabled}
+              onChange={() => toggleFeature('offlineCoin', sysConfig.isOfflineCoinEnabled)}
             />
           </CardContent>
         </Card>
