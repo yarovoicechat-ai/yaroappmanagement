@@ -27,6 +27,7 @@ import {
   Diamond,
   UploadCloud,
   FileImage,
+  Lock,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient } from '@/lib/apiClient';
@@ -42,7 +43,8 @@ export type StoreCategory =
   | 'Entry'
   | 'Theme'
   | 'VIP'
-  | 'King of Kings';
+  | 'King of Kings'
+  | 'Room Lock';
 
 export interface StoreItem {
   _id: string;
@@ -83,6 +85,7 @@ const CATEGORIES: { label: StoreCategory; icon: any; color: string }[] = [
   { label: 'Theme', icon: Palette, color: 'text-purple-400' },
   { label: 'VIP', icon: Crown, color: 'text-yellow-400' },
   { label: 'King of Kings', icon: Crown, color: 'text-amber-300' },
+  { label: 'Room Lock', icon: Lock, color: 'text-amber-400' },
 ];
 
 export default function StoreManagementPage() {
@@ -932,7 +935,16 @@ export default function StoreManagementPage() {
                   </label>
                   <select
                     value={formData.category}
-                    onChange={e => setFormData({ ...formData, category: e.target.value })}
+                    onChange={e => {
+                      const nextCat = e.target.value;
+                      setFormData(prev => ({
+                        ...prev,
+                        category: nextCat,
+                        ...(nextCat === 'Room Lock' && !editingItem
+                          ? { price: 40000, price3Days: 0, price7Days: 10000, price15Days: 20000, price30Days: 40000, icon: 'shield-lock' }
+                          : {}),
+                      }));
+                    }}
                     className="w-full px-3.5 py-2.5 bg-slate-800 border border-slate-700 rounded-xl text-xs text-white focus:outline-none focus:border-pink-500"
                   >
                     {CATEGORIES.filter(c => c.label !== 'All').map(c => (
