@@ -289,11 +289,17 @@ export default function UsersPage() {
             });
 
             if (response.success) {
+                const updatedDiamonds = Number(response.data?.diamonds ?? response.data?.coins ?? ((selectedUserForCoins.diamonds || 0) + coins));
+                setUsers(prev => prev.map(u =>
+                    u.userId === selectedUserForCoins.userId
+                        ? { ...u, diamonds: updatedDiamonds }
+                        : u
+                ));
                 toast.success(`Successfully added ${coins} coins to ${selectedUserForCoins.name}`);
                 setIsAddCoinsOpen(false);
                 setCoinsAmount('');
                 setSelectedUserForCoins(null);
-                fetchUsers(pagination.currentPage);
+                await fetchUsers(pagination.currentPage);
             }
         } catch (error: any) {
             toast.error(error.message || 'Failed to add coins');
