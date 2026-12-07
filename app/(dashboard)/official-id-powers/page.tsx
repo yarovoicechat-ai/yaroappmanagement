@@ -14,9 +14,27 @@ import {
     TableRow,
 } from "@/components/ui/Table";
 import {
-    Zap, ShieldAlert, EyeOff, UserX, VolumeX, Lock, ShieldCheck,
-    Search, UserCheck, Trash2, CheckCircle2, AlertTriangle, Crown,
-    RefreshCw, Sparkles, SlidersHorizontal, CheckSquare, Square
+    ShieldAlert,
+    ShieldBan,
+    EyeOff,
+    UserX,
+    VolumeX,
+    Lock,
+    Crown,
+    Search,
+    RefreshCw,
+    CheckSquare,
+    Square,
+    CheckCircle2,
+    Trash2,
+    Sparkles,
+    Zap,
+    ShieldCheck,
+    SlidersHorizontal,
+    Key,
+    Gift,
+    Award,
+    Boxes
 } from "lucide-react";
 import { toast } from 'sonner';
 import { apiClient } from '@/lib/apiClient';
@@ -25,114 +43,197 @@ interface OfficialPowers {
     canBanRoom: boolean;
     canBanUser: boolean;
     canGhostEntry: boolean;
+    canBypassRoomLock: boolean;
     canKickAnyUser: boolean;
     canMuteAnyUser: boolean;
     canLockAnySeat: boolean;
     isGlobalRoomManager: boolean;
+    isFullPower: boolean;
+    roomScope: 'all' | 'selected';
+    allowedRoomIds: string[];
+    canGrantAssets: boolean;
+    assetGrantMode: 'none' | 'quota' | 'full';
+    canManageVip: boolean;
 }
 
 interface EmpoweredUser {
     userId: number;
     name: string;
-    userName: string;
-    image: string;
+    userName?: string;
+    image?: string;
     role: string;
-    status: string;
-    isBlocked: boolean;
     isGlobalRoomManager: boolean;
     officialPowers: OfficialPowers;
-    updatedAt?: string;
+    isBlocked?: boolean;
+    status?: string;
 }
 
 const DEFAULT_POWERS: OfficialPowers = {
     canBanRoom: false,
     canBanUser: false,
     canGhostEntry: false,
+    canBypassRoomLock: false,
     canKickAnyUser: false,
     canMuteAnyUser: false,
     canLockAnySeat: false,
     isGlobalRoomManager: false,
+    isFullPower: false,
+    roomScope: 'all',
+    allowedRoomIds: [],
+    canGrantAssets: false,
+    assetGrantMode: 'none',
+    canManageVip: false,
 };
 
-const POWER_DEFINITIONS = [
+const BOOLEAN_POWER_DEFINITIONS = [
     {
-        key: 'canBanRoom' as keyof OfficialPowers,
-        title: 'Room Ban & Terminate 🚫',
-        hindi: 'कमरा बैन और बंद करने का अधिकार',
-        description: 'Allows this ID to ban and terminate any voice room directly from the mobile app interface.',
-        color: 'border-red-500/30 text-red-400 bg-red-950/20',
-        badgeColor: 'bg-red-500/20 text-red-300 border-red-500/30',
-        icon: ShieldAlert,
+        key: 'isFullPower' as const,
+        title: 'Full Supreme Power ⚡',
+        hindi: 'सभी कमरे, सभी एसेट्स, VIP व पूर्ण शक्ति',
+        description: 'Grants ALL room powers across ALL rooms, Full Store Asset Gifting, VIP/SVIP control, Lock bypass & 100% immunity.',
+        color: 'border-amber-400/50 text-amber-300 bg-amber-950/30',
+        icon: Crown,
     },
     {
-        key: 'canBanUser' as keyof OfficialPowers,
-        title: 'User Ban & Blacklist 🔨',
-        hindi: 'उपयोगकर्ता बैन करने का अधिकार',
-        description: 'Allows this ID to block and ban abusive users directly from rooms or mobile profile cards.',
-        color: 'border-orange-500/30 text-orange-400 bg-orange-950/20',
-        badgeColor: 'bg-orange-500/20 text-orange-300 border-orange-500/30',
-        icon: UserX,
-    },
-    {
-        key: 'canGhostEntry' as keyof OfficialPowers,
-        title: 'Ghost / Invisible Room Entry 👻',
-        hindi: 'अदृश्य प्रवेश (कमरे में जाने पर किसी को दिखेगा नहीं)',
-        description: 'When entering any room, this user is completely invisible: no entry animation, hidden from audience lists, and silent observation.',
+        key: 'canGhostEntry' as const,
+        title: 'Ghost Invisible Mode 👻',
+        hindi: 'अदृश्य प्रवेश (काउंट व फ्रेम/एंट्री छुपाएं)',
+        description: 'Enters rooms invisibly via Me -> Power Manage, hides entry effect & frame, never increments room user count.',
         color: 'border-purple-500/30 text-purple-400 bg-purple-950/20',
-        badgeColor: 'bg-purple-500/20 text-purple-300 border-purple-500/30',
         icon: EyeOff,
     },
     {
-        key: 'canKickAnyUser' as keyof OfficialPowers,
-        title: 'Kick Any User 👢',
-        hindi: 'किसी भी यूजर को बाहर निकालने का अधिकार',
-        description: 'Can kick and remove users from seats or eject them from the room with a 24-hour room restriction.',
-        color: 'border-amber-500/30 text-amber-400 bg-amber-950/20',
-        badgeColor: 'bg-amber-500/20 text-amber-300 border-amber-500/30',
-        icon: UserCheck,
+        key: 'canBypassRoomLock' as const,
+        title: 'Bypass Locked Room PIN 🔑',
+        hindi: 'लॉक रूम में बिना पिन प्रवेश',
+        description: 'Enter any PIN-locked room inside allowed scope without entering PIN.',
+        color: 'border-cyan-500/30 text-cyan-400 bg-cyan-950/20',
+        icon: Key,
     },
     {
-        key: 'canMuteAnyUser' as keyof OfficialPowers,
-        title: 'Mute Any Mic / Speaker 🔇',
-        hindi: 'किसी भी यूजर का माइक म्यूट करने का अधिकार',
-        description: 'Can mute and silence any speaker on any seat across all voice rooms.',
+        key: 'canKickAnyUser' as const,
+        title: 'Kick / Remove Immunity 🛡️',
+        hindi: 'किसी को भी बाहर करें + खुद सुरक्षित रहें',
+        description: 'Kick or remove users from seats & grants total immunity against kick, mute, remove, or chat ban.',
+        color: 'border-amber-500/30 text-amber-400 bg-amber-950/20',
+        icon: UserX,
+    },
+    {
+        key: 'canMuteAnyUser' as const,
+        title: 'Mute & Chat Mod 🔇',
+        hindi: 'माइक म्यूट और चैट नियंत्रण',
+        description: 'Mute any speaker or manage room chat restrictions; protected from being muted or chat-banned.',
         color: 'border-sky-500/30 text-sky-400 bg-sky-950/20',
-        badgeColor: 'bg-sky-500/20 text-sky-300 border-sky-500/30',
         icon: VolumeX,
     },
     {
-        key: 'canLockAnySeat' as keyof OfficialPowers,
-        title: 'Lock / Unlock Seats 🔒',
-        hindi: 'सीट लॉक या अनलॉक करने का अधिकार',
-        description: 'Can lock or unlock any seat in any voice room even if not the room owner.',
+        key: 'canLockAnySeat' as const,
+        title: 'Seat Lock Control 🔒',
+        hindi: 'सीट लॉक / अनलॉक नियंत्रण',
+        description: 'Lock or unlock guest seats in allowed rooms.',
         color: 'border-emerald-500/30 text-emerald-400 bg-emerald-950/20',
-        badgeColor: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30',
         icon: Lock,
     },
     {
-        key: 'isGlobalRoomManager' as keyof OfficialPowers,
-        title: 'Global Master Room Manager 👑',
-        hindi: 'सर्वव्यापी रूम प्रबंधक (सभी कमरों का पूर्ण नियंत्रण)',
-        description: 'Full master controller access over all voice rooms in the platform: edit details, change theme/skins, bypass PIN, and oversee seats.',
+        key: 'canBanRoom' as const,
+        title: 'Room Ban & Terminate 🚫',
+        hindi: 'कमरा बैन और बंद करने का अधिकार',
+        description: 'Allows banning and closing any room directly from the app.',
+        color: 'border-red-500/30 text-red-400 bg-red-950/20',
+        icon: ShieldAlert,
+    },
+    {
+        key: 'canBanUser' as const,
+        title: 'User Ban Control 🔨',
+        hindi: 'यूज़र आईडी बैन करने का अधिकार',
+        description: 'Suspend abusive user accounts from inside voice rooms.',
+        color: 'border-orange-500/30 text-orange-400 bg-orange-950/20',
+        icon: ShieldBan,
+    },
+    {
+        key: 'isGlobalRoomManager' as const,
+        title: 'Global Room Manager 👑',
+        hindi: 'मास्टर रूम कंट्रोल व सुरक्षा',
+        description: 'Master room moderation & full room shield inside allowed scope.',
         color: 'border-yellow-500/30 text-yellow-400 bg-yellow-950/20',
-        badgeColor: 'bg-yellow-500/20 text-yellow-300 border-yellow-500/30',
-        icon: Crown,
+        icon: ShieldCheck,
+    },
+    {
+        key: 'canGrantAssets' as const,
+        title: 'App Asset Gifting 🎁',
+        hindi: 'ऐप से फ्रेम/एसेट्स देने का विकल्प',
+        description: 'Unlocks Gift Assets tab inside Me -> Power Manage (uses Quota Stock OR Full Catalog below).',
+        color: 'border-pink-500/30 text-pink-400 bg-pink-950/20',
+        icon: Gift,
+    },
+    {
+        key: 'canManageVip' as const,
+        title: 'App VIP / SVIP Control 💎',
+        hindi: 'ऐप से VIP व SVIP देने/हटाने का अधिकार',
+        description: 'Unlocks VIP Control tab inside Me -> Power Manage to grant or remove VIP & SVIP.',
+        color: 'border-indigo-500/30 text-indigo-400 bg-indigo-950/20',
+        icon: Award,
     },
 ];
 
 export default function OfficialIdPowersPage() {
     const [empoweredUsers, setEmpoweredUsers] = useState<EmpoweredUser[]>([]);
     const [loading, setLoading] = useState(true);
+
     const [searchTerm, setSearchTerm] = useState('');
     const [searching, setSearching] = useState(false);
     const [selectedUser, setSelectedUser] = useState<any | null>(null);
     const [currentPowers, setCurrentPowers] = useState<OfficialPowers>(DEFAULT_POWERS);
+    const [allowedRoomsText, setAllowedRoomsText] = useState('');
     const [saving, setSaving] = useState(false);
     const [tableFilter, setTableFilter] = useState('');
 
+    const [storeAssets, setStoreAssets] = useState<any[]>([]);
+    const [userQuotas, setUserQuotas] = useState<any[]>([]);
+    const [selectedAssetQuery, setSelectedAssetQuery] = useState('');
+    const [quotaDays, setQuotaDays] = useState(7);
+    const [quotaQty, setQuotaQty] = useState(5);
+    const [allocatingQuota, setAllocatingQuota] = useState(false);
+
+    const [vipPackages, setVipPackages] = useState<any[]>([]);
+    const [svipTiers, setSvipTiers] = useState<any[]>([]);
+    const [vipType, setVipType] = useState<'vip' | 'svip'>('vip');
+    const [vipPlanId, setVipPlanId] = useState('');
+    const [vipDays, setVipDays] = useState(30);
+    const [processingVip, setProcessingVip] = useState(false);
+
     useEffect(() => {
         fetchEmpoweredUsers();
+        fetchCatalogAndVip();
     }, []);
+
+    const fetchCatalogAndVip = async () => {
+        try {
+            const [catRes, vipRes, svipRes] = await Promise.all([
+                apiClient.get<any>('/api/store/asset-catalog'),
+                apiClient.get<any>('/api/vip/admin/all'),
+                apiClient.get<any>('/api/vip/admin/svip/all'),
+            ]);
+            if (catRes?.success && catRes?.data?.assets) setStoreAssets(catRes.data.assets);
+            if (vipRes?.success && vipRes?.data?.packages) setVipPackages(vipRes.data.packages);
+            if (svipRes?.success && svipRes?.data?.tiers) setSvipTiers(svipRes.data.tiers);
+        } catch {
+            // silent fallback
+        }
+    };
+
+    const fetchUserQuotas = async (userId: number) => {
+        try {
+            const res = await apiClient.get<any>(`/api/admin/asset-quota?operatorId=${userId}`);
+            if (res?.success && Array.isArray(res.data)) {
+                setUserQuotas(res.data);
+            } else {
+                setUserQuotas([]);
+            }
+        } catch {
+            setUserQuotas([]);
+        }
+    };
 
     const fetchEmpoweredUsers = async () => {
         try {
@@ -142,31 +243,39 @@ export default function OfficialIdPowersPage() {
                 setEmpoweredUsers(res.data);
             }
         } catch (err: any) {
-            toast.error(err?.message || 'Failed to load official power users');
+            toast.error(err?.message || 'Failed to fetch empowered IDs list');
         } finally {
             setLoading(false);
         }
     };
 
+    const applySelectedUser = (u: any) => {
+        const powers = { ...DEFAULT_POWERS, ...(u?.officialPowers || {}) };
+        setSelectedUser(u);
+        setCurrentPowers(powers);
+        setAllowedRoomsText((powers.allowedRoomIds || []).join(', '));
+        if (u?.userId) fetchUserQuotas(u.userId);
+    };
+
     const handleSearchUser = async () => {
         const query = searchTerm.trim();
         if (!query) {
-            toast.error('Please enter a User ID (numeric), name or phone number');
+            toast.error('Please enter a User ID, Name, or Phone to search');
             return;
         }
-
         try {
             setSearching(true);
-            const res = await apiClient.get<any>(`/api/admin/official-powers/search?q=${encodeURIComponent(query)}`);
+            const res = await apiClient.get<any>(`/api/admin/official-powers/search?query=${encodeURIComponent(query)}`);
             if (res.success && Array.isArray(res.data) && res.data.length > 0) {
                 const found = res.data[0];
-                setSelectedUser(found);
-                setCurrentPowers(found.officialPowers || DEFAULT_POWERS);
+                applySelectedUser(found);
                 toast.success(`Found User ID #${found.userId} (${found.name})`);
             } else {
                 toast.error(`No user found matching "${query}"`);
                 setSelectedUser(null);
                 setCurrentPowers(DEFAULT_POWERS);
+                setAllowedRoomsText('');
+                setUserQuotas([]);
             }
         } catch (err: any) {
             toast.error(err?.message || 'Search failed');
@@ -176,54 +285,28 @@ export default function OfficialIdPowersPage() {
     };
 
     const togglePower = (key: keyof OfficialPowers) => {
-        setCurrentPowers(prev => ({
-            ...prev,
-            [key]: !prev[key],
-        }));
-    };
-
-    const handleSelectAll = () => {
-        setCurrentPowers({
-            canBanRoom: true,
-            canBanUser: true,
-            canGhostEntry: true,
-            canKickAnyUser: true,
-            canMuteAnyUser: true,
-            canLockAnySeat: true,
-            isGlobalRoomManager: true,
+        setCurrentPowers(prev => {
+            const nextVal = !prev[key];
+            const next: OfficialPowers = { ...prev, [key]: nextVal };
+            if (key === 'canGrantAssets' && nextVal && prev.assetGrantMode === 'none') {
+                next.assetGrantMode = 'quota';
+            }
+            if (key === 'isFullPower' && nextVal) {
+                next.canBanRoom = true;
+                next.canBanUser = true;
+                next.canGhostEntry = true;
+                next.canBypassRoomLock = true;
+                next.canKickAnyUser = true;
+                next.canMuteAnyUser = true;
+                next.canLockAnySeat = true;
+                next.isGlobalRoomManager = true;
+                next.canGrantAssets = true;
+                next.assetGrantMode = 'full';
+                next.canManageVip = true;
+                next.roomScope = 'all';
+            }
+            return next;
         });
-        toast.info('All Super-Access powers selected');
-    };
-
-    const handleSelectModeratorOnly = () => {
-        setCurrentPowers({
-            canBanRoom: true,
-            canBanUser: true,
-            canGhostEntry: false,
-            canKickAnyUser: true,
-            canMuteAnyUser: true,
-            canLockAnySeat: true,
-            isGlobalRoomManager: false,
-        });
-        toast.info('Moderator preset selected');
-    };
-
-    const handleSelectGhostOnly = () => {
-        setCurrentPowers({
-            canBanRoom: false,
-            canBanUser: false,
-            canGhostEntry: true,
-            canKickAnyUser: false,
-            canMuteAnyUser: false,
-            canLockAnySeat: false,
-            isGlobalRoomManager: false,
-        });
-        toast.info('Ghost/Stealth mode preset selected');
-    };
-
-    const handleClearAll = () => {
-        setCurrentPowers(DEFAULT_POWERS);
-        toast.info('All checkboxes cleared');
     };
 
     const handleSavePowers = async () => {
@@ -232,11 +315,24 @@ export default function OfficialIdPowersPage() {
             return;
         }
 
+        const parsedRoomIds = allowedRoomsText
+            .split(/[\s,;]+/)
+            .map(s => s.trim().replace(/^room_/i, ''))
+            .filter(Boolean);
+
+        if (currentPowers.roomScope === 'selected' && !currentPowers.isFullPower && parsedRoomIds.length === 0) {
+            toast.error('Enter at least one Room ID for Selected Rooms scope');
+            return;
+        }
+
         try {
             setSaving(true);
             const res = await apiClient.post<any>('/api/admin/official-powers', {
                 userId: selectedUser.userId,
-                powers: currentPowers,
+                powers: {
+                    ...currentPowers,
+                    allowedRoomIds: parsedRoomIds,
+                },
             });
 
             if (res.success) {
@@ -252,17 +348,99 @@ export default function OfficialIdPowersPage() {
         }
     };
 
-    const handleRevokePowers = async (userId: number, name: string) => {
-        if (!confirm(`Are you sure you want to revoke ALL official powers from ID #${userId} (${name})?`)) {
+    const handleAllocateAssetQuota = async () => {
+        if (!selectedUser?.userId) {
+            toast.error('Select a User ID first');
             return;
         }
+        if (!selectedAssetQuery) {
+            toast.error('Choose an asset (Frame / Entry Effect / Theme)');
+            return;
+        }
+        try {
+            setAllocatingQuota(true);
+            const res = await apiClient.post<any>('/api/admin/asset-quota/allocate', {
+                operatorId: String(selectedUser.userId),
+                items: [{
+                    assetQuery: selectedAssetQuery,
+                    packages: [{ days: Number(quotaDays), quantity: Math.max(1, Number(quotaQty) || 1) }],
+                }],
+                notes: 'Allocated via Management Official ID Powers Panel',
+            });
+            if (res?.success) {
+                toast.success(res.message || 'Asset quota allocated!');
+                setCurrentPowers(prev => ({
+                    ...prev,
+                    canGrantAssets: true,
+                    assetGrantMode: prev.assetGrantMode === 'full' ? 'full' : 'quota',
+                }));
+                fetchUserQuotas(selectedUser.userId);
+                fetchEmpoweredUsers();
+            } else {
+                toast.error(res?.message || 'Could not allocate quota');
+            }
+        } catch (err: any) {
+            toast.error(err?.message || 'Failed to allocate quota');
+        } finally {
+            setAllocatingQuota(false);
+        }
+    };
 
+    const handleDeleteQuota = async (quotaId: string) => {
+        try {
+            const res = await apiClient.delete<any>(`/api/admin/asset-quota/${quotaId}`);
+            if (res?.success && selectedUser?.userId) {
+                toast.success('Quota removed');
+                fetchUserQuotas(selectedUser.userId);
+            }
+        } catch (err: any) {
+            toast.error(err?.message || 'Could not delete quota');
+        }
+    };
+
+    const handleQuickVipAction = async (action: 'grant' | 'revoke', revokeMode: 'vip' | 'svip' | 'all' = 'all') => {
+        if (!selectedUser?.userId) {
+            toast.error('Select a User ID first');
+            return;
+        }
+        if (action === 'grant' && !vipPlanId) {
+            toast.error('Choose a VIP or SVIP tier first');
+            return;
+        }
+        try {
+            setProcessingVip(true);
+            const res = action === 'grant'
+                ? await apiClient.post<any>('/api/vip/admin/grant', {
+                    userIdentifier: String(selectedUser.userId),
+                    planType: vipType,
+                    planId: vipPlanId,
+                    durationDays: Number(vipDays) || 30,
+                })
+                : await apiClient.post<any>('/api/vip/admin/revoke', {
+                    userIdentifier: String(selectedUser.userId),
+                    planType: revokeMode,
+                });
+            if (res?.success) {
+                toast.success(res.message || 'VIP updated');
+            } else {
+                toast.error(res?.message || 'VIP update failed');
+            }
+        } catch (err: any) {
+            toast.error(err?.message || 'VIP error');
+        } finally {
+            setProcessingVip(false);
+        }
+    };
+
+    const handleRevokePowers = async (userId: number, name: string) => {
+        if (!confirm(`Revoke ALL official powers from ID #${userId} (${name})?`)) return;
         try {
             const res = await apiClient.delete<any>(`/api/admin/official-powers/${userId}`);
             if (res.success) {
                 toast.success(`Revoked all official powers from ID #${userId}`);
                 if (selectedUser?.userId === userId) {
                     setCurrentPowers(DEFAULT_POWERS);
+                    setAllowedRoomsText('');
                     setSelectedUser(null);
                 }
                 fetchEmpoweredUsers();
@@ -274,14 +452,6 @@ export default function OfficialIdPowersPage() {
         }
     };
 
-    const handleEditFromTable = (user: EmpoweredUser) => {
-        setSelectedUser(user);
-        setCurrentPowers(user.officialPowers || DEFAULT_POWERS);
-        setSearchTerm(String(user.userId));
-        window.scrollTo({ top: 200, behavior: 'smooth' });
-    };
-
-    // Filter table records
     const filteredUsers = empoweredUsers.filter(u => {
         if (!tableFilter) return true;
         const q = tableFilter.toLowerCase();
@@ -292,132 +462,56 @@ export default function OfficialIdPowersPage() {
         );
     });
 
-    const activeRoomBannersCount = empoweredUsers.filter(u => u.officialPowers?.canBanRoom).length;
-    const activeGhostCount = empoweredUsers.filter(u => u.officialPowers?.canGhostEntry).length;
-    const activeGlobalCount = empoweredUsers.filter(u => u.officialPowers?.isGlobalRoomManager || u.isGlobalRoomManager).length;
-
     return (
         <div className="space-y-8 pb-16">
-            {/* Page Header */}
             <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-                <div>
-                    <div className="flex items-center gap-3">
-                        <div className="h-12 w-12 rounded-2xl bg-gradient-to-tr from-purple-600 via-pink-600 to-amber-500 p-0.5 shadow-lg shadow-purple-950/40">
-                            <div className="h-full w-full bg-slate-950 rounded-[14px] flex items-center justify-center">
-                                <Zap className="h-6 w-6 text-amber-400" />
-                            </div>
-                        </div>
-                        <div>
-                            <h1 className="text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-white via-slate-100 to-amber-300">
-                                Official ID Powers (आईडी अधिकार नियंत्रण)
-                            </h1>
-                            <p className="text-sm text-slate-400">
-                                Assign granular powers to User IDs: Room Ban, User Ban, Invisible Ghost Entry, Seat Lock, and Global Room Manager.
-                            </p>
+                <div className="flex items-center gap-3">
+                    <div className="h-12 w-12 rounded-2xl bg-gradient-to-tr from-purple-600 via-pink-600 to-amber-500 p-0.5">
+                        <div className="h-full w-full bg-slate-950 rounded-[14px] flex items-center justify-center">
+                            <Zap className="h-6 w-6 text-amber-400" />
                         </div>
                     </div>
+                    <div>
+                        <h1 className="text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-white via-slate-100 to-amber-300">
+                            Official ID Powers, Room Scope & Assets
+                        </h1>
+                        <p className="text-sm text-slate-400">
+                            Assign full or selected-room powers, invisible ghost mode, lock bypass, asset quotas (e.g. 5 frames x 7 days), and VIP/SVIP controls.
+                        </p>
+                    </div>
                 </div>
-
-                <div className="flex items-center gap-3">
-                    <Button
-                        variant="outline"
-                        onClick={fetchEmpoweredUsers}
-                        disabled={loading}
-                        className="border-slate-800 bg-slate-900/60 text-slate-300 hover:text-white hover:bg-slate-800"
-                    >
-                        <RefreshCw className={`h-4 w-4 mr-2 ${loading ? 'animate-spin' : ''}`} />
-                        Refresh List
-                    </Button>
-                </div>
+                <Button variant="outline" onClick={fetchEmpoweredUsers} disabled={loading} className="border-slate-800 bg-slate-900/60 text-slate-300">
+                    <RefreshCw className={`h-4 w-4 mr-2 ${loading ? 'animate-spin' : ''}`} />
+                    Refresh
+                </Button>
             </div>
 
-            {/* Metrics Overview Cards */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <Card className="bg-slate-900/40 border-slate-800/80 backdrop-blur-xl">
-                    <CardContent className="p-5 flex items-center justify-between">
-                        <div>
-                            <p className="text-xs font-medium text-slate-400">Empowered IDs Total</p>
-                            <h3 className="text-2xl font-black text-white mt-1">{empoweredUsers.length}</h3>
-                            <p className="text-[11px] text-amber-400 mt-0.5">Active Super-Access IDs</p>
-                        </div>
-                        <div className="h-11 w-11 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center">
-                            <ShieldCheck className="h-6 w-6 text-amber-400" />
-                        </div>
-                    </CardContent>
-                </Card>
-
-                <Card className="bg-slate-900/40 border-slate-800/80 backdrop-blur-xl">
-                    <CardContent className="p-5 flex items-center justify-between">
-                        <div>
-                            <p className="text-xs font-medium text-slate-400">Room Ban Powers 🚫</p>
-                            <h3 className="text-2xl font-black text-red-400 mt-1">{activeRoomBannersCount}</h3>
-                            <p className="text-[11px] text-slate-400 mt-0.5">App Room Terminators</p>
-                        </div>
-                        <div className="h-11 w-11 rounded-xl bg-red-500/10 border border-red-500/20 flex items-center justify-center">
-                            <ShieldAlert className="h-6 w-6 text-red-400" />
-                        </div>
-                    </CardContent>
-                </Card>
-
-                <Card className="bg-slate-900/40 border-slate-800/80 backdrop-blur-xl">
-                    <CardContent className="p-5 flex items-center justify-between">
-                        <div>
-                            <p className="text-xs font-medium text-slate-400">Ghost / Invisible IDs 👻</p>
-                            <h3 className="text-2xl font-black text-purple-400 mt-1">{activeGhostCount}</h3>
-                            <p className="text-[11px] text-slate-400 mt-0.5">Hidden Spectators</p>
-                        </div>
-                        <div className="h-11 w-11 rounded-xl bg-purple-500/10 border border-purple-500/20 flex items-center justify-center">
-                            <EyeOff className="h-6 w-6 text-purple-400" />
-                        </div>
-                    </CardContent>
-                </Card>
-
-                <Card className="bg-slate-900/40 border-slate-800/80 backdrop-blur-xl">
-                    <CardContent className="p-5 flex items-center justify-between">
-                        <div>
-                            <p className="text-xs font-medium text-slate-400">Global Controllers 👑</p>
-                            <h3 className="text-2xl font-black text-yellow-400 mt-1">{activeGlobalCount}</h3>
-                            <p className="text-[11px] text-slate-400 mt-0.5">Full Room Access</p>
-                        </div>
-                        <div className="h-11 w-11 rounded-xl bg-yellow-500/10 border border-yellow-500/20 flex items-center justify-center">
-                            <Crown className="h-6 w-6 text-yellow-400" />
-                        </div>
-                    </CardContent>
-                </Card>
-            </div>
-
-            {/* ID Search & Checkbox Configuration Card */}
-            <Card className="bg-slate-900/60 border-purple-500/30 shadow-2xl shadow-purple-950/20 backdrop-blur-xl overflow-hidden relative">
+            <Card className="bg-slate-900/60 border-purple-500/30 shadow-2xl overflow-hidden relative">
                 <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-amber-500 via-pink-500 to-purple-600" />
                 <CardHeader>
                     <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                         <div>
                             <CardTitle className="text-xl font-black text-white flex items-center gap-2">
                                 <Sparkles className="h-5 w-5 text-amber-400" />
-                                Search ID & Assign Checkbox Powers (आईडी को अधिकार दें)
+                                Search User ID & Configure Powers
                             </CardTitle>
                             <CardDescription className="text-slate-400">
-                                Enter the numeric User ID, toggle the checkboxes for each required power, and click Save.
+                                Choose All Rooms or Specific Room IDs, toggle individual powers or Full Power, then save.
                             </CardDescription>
                         </div>
 
-                        {/* Search Input Box */}
                         <div className="flex items-center gap-2 max-w-md w-full">
                             <div className="relative flex-1">
                                 <Search className="absolute left-3 top-3 h-4 w-4 text-slate-500" />
                                 <Input
-                                    placeholder="Enter User ID (e.g. 10001, 205766) or Phone..."
+                                    placeholder="Enter User ID (e.g. 10001) or Phone..."
                                     value={searchTerm}
                                     onChange={(e) => setSearchTerm(e.target.value)}
                                     onKeyDown={(e) => e.key === 'Enter' && handleSearchUser()}
-                                    className="pl-9 bg-slate-950/80 border-slate-700 text-white placeholder:text-slate-500 rounded-xl"
+                                    className="pl-9 bg-slate-950/80 border-slate-700 text-white rounded-xl"
                                 />
                             </div>
-                            <Button
-                                onClick={handleSearchUser}
-                                disabled={searching}
-                                className="bg-gradient-to-r from-amber-500 to-pink-600 hover:from-amber-400 hover:to-pink-500 text-white font-bold rounded-xl px-5"
-                            >
+                            <Button onClick={handleSearchUser} disabled={searching} className="bg-gradient-to-r from-amber-500 to-pink-600 text-white font-bold rounded-xl px-5">
                                 {searching ? <RefreshCw className="h-4 w-4 animate-spin" /> : 'Search ID'}
                             </Button>
                         </div>
@@ -425,96 +519,87 @@ export default function OfficialIdPowersPage() {
                 </CardHeader>
 
                 <CardContent className="space-y-6">
-                    {/* Selected User Banner */}
                     {selectedUser ? (
                         <div className="p-4 rounded-2xl bg-slate-950/70 border border-amber-500/30 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
                             <div className="flex items-center gap-4">
-                                <div className="relative">
-                                    <img
-                                        src={selectedUser.image || 'https://api.yaroapp.in/uploads/avatars/female_default.webp'}
-                                        alt={selectedUser.name}
-                                        className="h-16 w-16 rounded-2xl object-cover border-2 border-amber-500/50 shadow-md"
-                                    />
-                                    <span className="absolute -bottom-1 -right-1 px-1.5 py-0.2 bg-amber-500 text-slate-950 text-[10px] font-black rounded-md">
-                                        Lv.{selectedUser.level || 1}
-                                    </span>
-                                </div>
+                                <img
+                                    src={selectedUser.image || 'https://api.yaroapp.in/uploads/avatars/female_default.webp'}
+                                    alt={selectedUser.name}
+                                    className="h-14 w-14 rounded-2xl object-cover border-2 border-amber-500/50"
+                                />
                                 <div>
                                     <div className="flex items-center gap-2">
                                         <h3 className="text-lg font-black text-white">{selectedUser.name}</h3>
                                         <Badge variant="outline" className="border-amber-500/40 bg-amber-500/10 text-amber-300 font-mono">
                                             ID: {selectedUser.userId}
                                         </Badge>
-                                        <Badge variant="outline" className="border-slate-700 bg-slate-800 text-slate-300">
-                                            {selectedUser.role || 'user'}
-                                        </Badge>
                                     </div>
-                                    <p className="text-xs text-slate-400 mt-1 font-mono">
-                                        @{selectedUser.userName || 'user' + selectedUser.userId} • Status: <span className="text-emerald-400 font-bold">{selectedUser.status || 'Active'}</span>
-                                    </p>
+                                    <p className="text-xs text-slate-400 mt-1">Role: {selectedUser.role || 'user'}</p>
                                 </div>
                             </div>
-
-                            {/* Preset Buttons */}
-                            <div className="flex flex-wrap items-center gap-2">
-                                <Button
-                                    size="sm"
-                                    variant="outline"
-                                    onClick={handleSelectAll}
-                                    className="border-amber-500/40 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20 text-xs rounded-lg"
-                                >
-                                    ⚡ Select All (Super-Access)
-                                </Button>
-                                <Button
-                                    size="sm"
-                                    variant="outline"
-                                    onClick={handleSelectModeratorOnly}
-                                    className="border-sky-500/40 bg-sky-500/10 text-sky-300 hover:bg-sky-500/20 text-xs rounded-lg"
-                                >
-                                    🛡️ Moderator Preset
-                                </Button>
-                                <Button
-                                    size="sm"
-                                    variant="outline"
-                                    onClick={handleSelectGhostOnly}
-                                    className="border-purple-500/40 bg-purple-500/10 text-purple-300 hover:bg-purple-500/20 text-xs rounded-lg"
-                                >
-                                    👻 Ghost Preset
-                                </Button>
-                                <Button
-                                    size="sm"
-                                    variant="ghost"
-                                    onClick={handleClearAll}
-                                    className="text-slate-400 hover:text-white text-xs"
-                                >
-                                    Clear Checkboxes
-                                </Button>
-                            </div>
+                            <Button size="sm" variant="ghost" onClick={() => { setCurrentPowers(DEFAULT_POWERS); setAllowedRoomsText(''); }} className="text-slate-400 hover:text-white text-xs">
+                                Reset All Toggles
+                            </Button>
                         </div>
                     ) : (
-                        <div className="p-6 rounded-2xl bg-slate-950/40 border border-dashed border-slate-800 text-center">
-                            <SlidersHorizontal className="h-8 w-8 mx-auto text-slate-600 mb-2" />
-                            <p className="text-sm font-bold text-slate-300">No User ID Selected Yet</p>
-                            <p className="text-xs text-slate-500 mt-0.5">
-                                Search an ID in the bar above or click &quot;Edit Powers&quot; on any user in the table below to configure their checkboxes.
-                            </p>
+                        <div className="p-5 rounded-2xl bg-slate-950/40 border border-dashed border-slate-800 text-center">
+                            <SlidersHorizontal className="h-7 w-7 mx-auto text-slate-600 mb-2" />
+                            <p className="text-sm font-bold text-slate-300">Search a User ID above or click Edit Powers in the list below</p>
                         </div>
                     )}
 
-                    {/* Checkboxes Power Matrix Grid */}
+                    <div className="p-4 rounded-2xl bg-slate-950/60 border border-slate-800 space-y-3">
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                            <div>
+                                <h4 className="text-sm font-bold text-white">Room Power Scope (कहाँ पावर काम करे)</h4>
+                                <p className="text-xs text-slate-400">Apply room powers to ALL rooms or ONLY selected Room IDs.</p>
+                            </div>
+                            <div className="flex items-center gap-2">
+                                <button
+                                    type="button"
+                                    onClick={() => setCurrentPowers(p => ({ ...p, roomScope: 'all' }))}
+                                    className={`px-3 py-1.5 rounded-lg text-xs font-bold border ${currentPowers.roomScope !== 'selected' ? 'bg-amber-500 text-slate-950 border-amber-400' : 'bg-slate-900 text-slate-400 border-slate-700'}`}
+                                >
+                                    All Rooms
+                                </button>
+                                <button
+                                    type="button"
+                                    disabled={currentPowers.isFullPower}
+                                    onClick={() => setCurrentPowers(p => ({ ...p, roomScope: 'selected' }))}
+                                    className={`px-3 py-1.5 rounded-lg text-xs font-bold border ${currentPowers.roomScope === 'selected' && !currentPowers.isFullPower ? 'bg-purple-600 text-white border-purple-400' : 'bg-slate-900 text-slate-400 border-slate-700'}`}
+                                >
+                                    Selected Rooms Only
+                                </button>
+                            </div>
+                        </div>
+
+                        {currentPowers.roomScope === 'selected' && !currentPowers.isFullPower && (
+                            <div>
+                                <label className="text-xs font-semibold text-purple-300 block mb-1">
+                                    Allowed Room IDs (comma or space separated, e.g. 10055, 20088)
+                                </label>
+                                <Input
+                                    value={allowedRoomsText}
+                                    onChange={(e) => setAllowedRoomsText(e.target.value)}
+                                    placeholder="e.g. 530015240, 100000012"
+                                    className="bg-slate-900 border-purple-500/40 text-white font-mono text-xs"
+                                />
+                            </div>
+                        )}
+                    </div>
+
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
-                        {POWER_DEFINITIONS.map(def => {
+                        {BOOLEAN_POWER_DEFINITIONS.map(def => {
                             const isChecked = Boolean(currentPowers[def.key]);
                             const IconComponent = def.icon;
-
                             return (
                                 <div
                                     key={def.key}
                                     onClick={() => togglePower(def.key)}
-                                    className={`p-4 rounded-2xl border transition-all cursor-pointer relative select-none ${
+                                    className={`p-4 rounded-2xl border transition-all cursor-pointer select-none ${
                                         isChecked
-                                            ? `${def.color} shadow-lg shadow-black/40`
-                                            : 'border-slate-800/80 bg-slate-950/40 hover:border-slate-700/80 text-slate-400 opacity-70 hover:opacity-100'
+                                            ? `${def.color} shadow-lg`
+                                            : 'border-slate-800/80 bg-slate-950/40 hover:border-slate-700 text-slate-400 opacity-75 hover:opacity-100'
                                     }`}
                                 >
                                     <div className="flex items-start justify-between gap-3">
@@ -523,210 +608,252 @@ export default function OfficialIdPowersPage() {
                                                 <IconComponent className={`h-5 w-5 ${isChecked ? 'text-white' : 'text-slate-500'}`} />
                                             </div>
                                             <div>
-                                                <h4 className={`text-sm font-black ${isChecked ? 'text-white' : 'text-slate-300'}`}>
-                                                    {def.title}
-                                                </h4>
+                                                <h4 className={`text-sm font-black ${isChecked ? 'text-white' : 'text-slate-300'}`}>{def.title}</h4>
                                                 <p className="text-[11px] text-amber-300/80 font-medium">{def.hindi}</p>
                                             </div>
                                         </div>
-
-                                        {/* Checkbox Icon */}
-                                        <div className="mt-0.5">
-                                            {isChecked ? (
-                                                <CheckSquare className="h-5 w-5 text-emerald-400" />
-                                            ) : (
-                                                <Square className="h-5 w-5 text-slate-600" />
-                                            )}
-                                        </div>
+                                        {isChecked ? <CheckSquare className="h-5 w-5 text-emerald-400" /> : <Square className="h-5 w-5 text-slate-600" />}
                                     </div>
-
-                                    <p className="text-xs text-slate-400 mt-2.5 leading-relaxed">
-                                        {def.description}
-                                    </p>
+                                    <p className="text-xs text-slate-400 mt-2.5">{def.description}</p>
                                 </div>
                             );
                         })}
                     </div>
 
-                    {/* Action Bar */}
-                    <div className="flex items-center justify-between pt-2 border-t border-slate-800/60">
-                        <div className="text-xs text-slate-400">
-                            {Object.values(currentPowers).filter(Boolean).length} of {POWER_DEFINITIONS.length} powers active for selected user.
+                    {currentPowers.canGrantAssets && (
+                        <div className="p-4 rounded-2xl bg-pink-950/20 border border-pink-500/30 flex flex-wrap items-center justify-between gap-3">
+                            <div>
+                                <h4 className="text-sm font-bold text-pink-300">App Asset Gifting Mode</h4>
+                                <p className="text-xs text-slate-400">Choose whether this ID can only gift allocated quota stock or ALL store assets.</p>
+                            </div>
+                            <div className="flex gap-2">
+                                <button
+                                    type="button"
+                                    onClick={() => setCurrentPowers(p => ({ ...p, assetGrantMode: 'quota', isFullPower: false }))}
+                                    className={`px-3 py-1.5 rounded-lg text-xs font-bold border ${currentPowers.assetGrantMode === 'quota' ? 'bg-pink-600 text-white border-pink-400' : 'bg-slate-900 text-slate-400 border-slate-700'}`}
+                                >
+                                    Allocated Quota Stock Only
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => setCurrentPowers(p => ({ ...p, assetGrantMode: 'full' }))}
+                                    className={`px-3 py-1.5 rounded-lg text-xs font-bold border ${currentPowers.assetGrantMode === 'full' ? 'bg-amber-500 text-slate-950 border-amber-400' : 'bg-slate-900 text-slate-400 border-slate-700'}`}
+                                >
+                                    All Store Assets (Unlimited)
+                                </button>
+                            </div>
                         </div>
+                    )}
 
+                    <div className="flex items-center justify-end pt-2 border-t border-slate-800/60">
                         <Button
                             onClick={handleSavePowers}
                             disabled={saving || !selectedUser}
-                            className="bg-gradient-to-r from-emerald-500 via-teal-600 to-cyan-600 hover:from-emerald-400 hover:to-teal-500 text-white font-black px-8 py-2.5 rounded-xl shadow-lg shadow-emerald-950/50"
+                            className="bg-gradient-to-r from-emerald-500 via-teal-600 to-cyan-600 text-white font-black px-8 py-2.5 rounded-xl"
                         >
                             {saving ? <RefreshCw className="h-4 w-4 animate-spin mr-2" /> : <CheckCircle2 className="h-4 w-4 mr-2" />}
-                            Save & Apply Powers to ID #{selectedUser?.userId || '...'}
+                            Save Powers for ID #{selectedUser?.userId || '...'}
                         </Button>
                     </div>
                 </CardContent>
             </Card>
 
-            {/* Currently Empowered IDs Table */}
-            <Card className="bg-slate-900/60 border-slate-800 shadow-xl backdrop-blur-xl">
+            {selectedUser && (
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <Card className="bg-slate-900/60 border-slate-800">
+                        <CardHeader>
+                            <CardTitle className="text-base font-bold text-white flex items-center gap-2">
+                                <Boxes className="h-5 w-5 text-amber-400" />
+                                Allocate Asset Stock to ID #{selectedUser.userId} (e.g. 5 Frames · 7 Days)
+                            </CardTitle>
+                            <CardDescription className="text-xs text-slate-400">
+                                User can gift these assets from App -&gt; Me -&gt; Power Manage.
+                            </CardDescription>
+                        </CardHeader>
+                        <CardContent className="space-y-4">
+                            <div className="space-y-2">
+                                <label className="text-xs font-semibold text-slate-300 block">Select Store Asset (Frames, Entry, Theme, etc.)</label>
+                                <select
+                                    value={selectedAssetQuery}
+                                    onChange={(e) => setSelectedAssetQuery(e.target.value)}
+                                    className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-sm text-white"
+                                >
+                                    <option value="">-- Select Asset --</option>
+                                    {storeAssets.map(a => (
+                                        <option key={a._id} value={a._id}>
+                                            {a.name} [{a.category}]
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
+                            <div className="grid grid-cols-2 gap-3">
+                                <div>
+                                    <label className="text-xs font-semibold text-slate-300 block mb-1">Validity Days (0 = Lifetime)</label>
+                                    <Input type="number" min={0} value={quotaDays} onChange={(e) => setQuotaDays(Number(e.target.value))} className="bg-slate-950 border-slate-800 text-white" />
+                                </div>
+                                <div>
+                                    <label className="text-xs font-semibold text-slate-300 block mb-1">Quantity (Count)</label>
+                                    <Input type="number" min={1} value={quotaQty} onChange={(e) => setQuotaQty(Number(e.target.value))} className="bg-slate-950 border-slate-800 text-white" />
+                                </div>
+                            </div>
+                            <Button onClick={handleAllocateAssetQuota} disabled={allocatingQuota} className="w-full bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold">
+                                {allocatingQuota ? 'Allocating...' : `Give ${quotaQty}x Asset (${quotaDays} Days) Quota`}
+                            </Button>
+
+                            {userQuotas.length > 0 && (
+                                <div className="space-y-2 pt-2 border-t border-slate-800">
+                                    <p className="text-xs font-bold text-slate-300">Active Stock on ID #{selectedUser.userId}:</p>
+                                    {userQuotas.map(q => (
+                                        <div key={q._id} className="flex items-center justify-between p-2.5 rounded-xl bg-slate-950 border border-slate-800 text-xs">
+                                            <div>
+                                                <span className="font-bold text-white">{q.assetName}</span>{' '}
+                                                <span className="text-slate-400">({q.assetCategory})</span>
+                                                <div className="text-emerald-400 mt-0.5">
+                                                    {(q.packages || []).map((p: any) => `${p.days}d: ${p.remainingQuantity}/${p.allocatedQuantity} left`).join(' · ')}
+                                                </div>
+                                            </div>
+                                            <Button size="sm" variant="ghost" onClick={() => handleDeleteQuota(q._id)} className="text-rose-400">
+                                                <Trash2 className="h-4 w-4" />
+                                            </Button>
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+                        </CardContent>
+                    </Card>
+
+                    <Card className="bg-slate-900/60 border-slate-800">
+                        <CardHeader>
+                            <CardTitle className="text-base font-bold text-white flex items-center gap-2">
+                                <Crown className="h-5 w-5 text-purple-400" />
+                                Direct VIP / SVIP Grant &amp; Remove for ID #{selectedUser.userId}
+                            </CardTitle>
+                            <CardDescription className="text-xs text-slate-400">
+                                Activate or remove VIP / SVIP immediately.
+                            </CardDescription>
+                        </CardHeader>
+                        <CardContent className="space-y-4">
+                            <div className="grid grid-cols-2 gap-3">
+                                <div>
+                                    <label className="text-xs font-semibold text-slate-300 block mb-1">Type</label>
+                                    <select
+                                        value={vipType}
+                                        onChange={(e) => { setVipType(e.target.value as any); setVipPlanId(''); }}
+                                        className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-sm text-white"
+                                    >
+                                        <option value="vip">VIP Package</option>
+                                        <option value="svip">SVIP Tier</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label className="text-xs font-semibold text-slate-300 block mb-1">Days</label>
+                                    <Input type="number" min={1} value={vipDays} onChange={(e) => setVipDays(Number(e.target.value))} className="bg-slate-950 border-slate-800 text-white" />
+                                </div>
+                            </div>
+                            <div>
+                                <label className="text-xs font-semibold text-slate-300 block mb-1">Plan / Tier</label>
+                                <select
+                                    value={vipPlanId}
+                                    onChange={(e) => setVipPlanId(e.target.value)}
+                                    className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-sm text-white"
+                                >
+                                    <option value="">-- Select Plan --</option>
+                                    {(vipType === 'vip' ? vipPackages : svipTiers).map((p: any) => (
+                                        <option key={p._id} value={p._id}>{p.name}</option>
+                                    ))}
+                                </select>
+                            </div>
+                            <Button onClick={() => handleQuickVipAction('grant')} disabled={processingVip} className="w-full bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold">
+                                Grant {vipType.toUpperCase()} Now
+                            </Button>
+                            <div className="grid grid-cols-3 gap-2 pt-2 border-t border-slate-800">
+                                <Button size="sm" variant="outline" disabled={processingVip} onClick={() => handleQuickVipAction('revoke', 'vip')} className="border-rose-500/40 text-rose-300 text-xs">
+                                    Remove VIP
+                                </Button>
+                                <Button size="sm" variant="outline" disabled={processingVip} onClick={() => handleQuickVipAction('revoke', 'svip')} className="border-rose-500/40 text-rose-300 text-xs">
+                                    Remove SVIP
+                                </Button>
+                                <Button size="sm" disabled={processingVip} onClick={() => handleQuickVipAction('revoke', 'all')} className="bg-rose-600 hover:bg-rose-700 text-white text-xs">
+                                    Remove Both
+                                </Button>
+                            </div>
+                        </CardContent>
+                    </Card>
+                </div>
+            )}
+
+            <Card className="bg-slate-900/60 border-slate-800 shadow-xl">
                 <CardHeader>
                     <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                        <div>
-                            <CardTitle className="text-lg font-black text-white flex items-center gap-2">
-                                <ShieldCheck className="h-5 w-5 text-emerald-400" />
-                                Active Empowered IDs List (अधिकार प्राप्त आईडी सूची)
-                            </CardTitle>
-                            <CardDescription className="text-slate-400">
-                                All user IDs who currently hold special moderation, room ban, ghost entry, or global manager permissions.
-                            </CardDescription>
-                        </div>
-
-                        <div className="max-w-xs w-full">
-                            <Input
-                                placeholder="Filter table by ID or Name..."
-                                value={tableFilter}
-                                onChange={(e) => setTableFilter(e.target.value)}
-                                className="bg-slate-950/80 border-slate-800 text-xs rounded-xl"
-                            />
-                        </div>
+                        <CardTitle className="text-lg font-black text-white flex items-center gap-2">
+                            <ShieldCheck className="h-5 w-5 text-emerald-400" />
+                            Active Empowered IDs List
+                        </CardTitle>
+                        <Input
+                            placeholder="Filter by ID or Name..."
+                            value={tableFilter}
+                            onChange={(e) => setTableFilter(e.target.value)}
+                            className="max-w-xs bg-slate-950/80 border-slate-800 text-xs rounded-xl"
+                        />
                     </div>
                 </CardHeader>
-
                 <CardContent className="p-0">
                     <Table>
                         <TableHeader>
-                            <TableRow className="border-slate-800/80 bg-slate-950/50 hover:bg-slate-950/50">
+                            <TableRow className="border-slate-800/80 bg-slate-950/50">
                                 <TableHead className="text-slate-400 font-bold">User / ID</TableHead>
-                                <TableHead className="text-slate-400 font-bold">Role</TableHead>
-                                <TableHead className="text-slate-400 font-bold">Active Checkbox Powers</TableHead>
-                                <TableHead className="text-slate-400 font-bold text-center">Ghost Mode</TableHead>
+                                <TableHead className="text-slate-400 font-bold">Room Scope</TableHead>
+                                <TableHead className="text-slate-400 font-bold">Active Powers</TableHead>
                                 <TableHead className="text-slate-400 font-bold text-right">Actions</TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
-                            {loading ? (
-                                <TableRow>
-                                    <TableCell colSpan={5} className="text-center py-12 text-slate-500">
-                                        <RefreshCw className="h-8 w-8 animate-spin mx-auto mb-2 text-slate-600" />
-                                        Loading empowered IDs...
-                                    </TableCell>
-                                </TableRow>
-                            ) : filteredUsers.length === 0 ? (
-                                <TableRow>
-                                    <TableCell colSpan={5} className="text-center py-12 text-slate-500">
-                                        <ShieldCheck className="h-10 w-10 mx-auto mb-2 text-slate-700 opacity-50" />
-                                        No empowered IDs found. Search a User ID above to grant powers.
-                                    </TableCell>
-                                </TableRow>
-                            ) : (
-                                filteredUsers.map(user => {
-                                    const powers = user.officialPowers || DEFAULT_POWERS;
-                                    const activePowerCount = Object.values(powers).filter(Boolean).length;
-
-                                    return (
-                                        <TableRow key={user.userId} className="border-slate-800/60 hover:bg-slate-800/30">
-                                            {/* User Info */}
-                                            <TableCell>
-                                                <div className="flex items-center gap-3">
-                                                    <img
-                                                        src={user.image || 'https://api.yaroapp.in/uploads/avatars/female_default.webp'}
-                                                        alt={user.name}
-                                                        className="h-10 w-10 rounded-xl object-cover border border-slate-700"
-                                                    />
-                                                    <div>
-                                                        <p className="font-bold text-white text-sm">{user.name}</p>
-                                                        <p className="text-xs font-mono text-amber-400">ID: {user.userId}</p>
-                                                    </div>
+                            {filteredUsers.map(u => {
+                                const p = u.officialPowers || DEFAULT_POWERS;
+                                return (
+                                    <TableRow key={u.userId} className="border-slate-800/60">
+                                        <TableCell>
+                                            <div className="flex items-center gap-3">
+                                                <img src={u.image || 'https://api.yaroapp.in/uploads/avatars/female_default.webp'} alt={u.name} className="h-9 w-9 rounded-xl object-cover" />
+                                                <div>
+                                                    <p className="font-bold text-white text-sm">{u.name}</p>
+                                                    <p className="text-xs font-mono text-amber-400">ID: {u.userId}</p>
                                                 </div>
-                                            </TableCell>
-
-                                            {/* Role */}
-                                            <TableCell>
-                                                <Badge variant="outline" className="border-slate-700 bg-slate-800/80 text-slate-300 font-mono text-[11px]">
-                                                    {user.role}
-                                                </Badge>
-                                            </TableCell>
-
-                                            {/* Active Powers Badges */}
-                                            <TableCell>
-                                                <div className="flex flex-wrap items-center gap-1.5 max-w-lg">
-                                                    {powers.canBanRoom && (
-                                                        <Badge variant="outline" className="bg-red-500/15 text-red-300 border-red-500/30 text-[10px] font-bold">
-                                                            🚫 Ban Room
-                                                        </Badge>
-                                                    )}
-                                                    {powers.canBanUser && (
-                                                        <Badge variant="outline" className="bg-orange-500/15 text-orange-300 border-orange-500/30 text-[10px] font-bold">
-                                                            🔨 Ban User
-                                                        </Badge>
-                                                    )}
-                                                    {powers.canGhostEntry && (
-                                                        <Badge variant="outline" className="bg-purple-500/15 text-purple-300 border-purple-500/30 text-[10px] font-bold">
-                                                            👻 Ghost Entry
-                                                        </Badge>
-                                                    )}
-                                                    {powers.canKickAnyUser && (
-                                                        <Badge variant="outline" className="bg-amber-500/15 text-amber-300 border-amber-500/30 text-[10px] font-bold">
-                                                            👢 Kick
-                                                        </Badge>
-                                                    )}
-                                                    {powers.canMuteAnyUser && (
-                                                        <Badge variant="outline" className="bg-sky-500/15 text-sky-300 border-sky-500/30 text-[10px] font-bold">
-                                                            🔇 Mute
-                                                        </Badge>
-                                                    )}
-                                                    {powers.canLockAnySeat && (
-                                                        <Badge variant="outline" className="bg-emerald-500/15 text-emerald-300 border-emerald-500/30 text-[10px] font-bold">
-                                                            🔒 Lock Seat
-                                                        </Badge>
-                                                    )}
-                                                    {powers.isGlobalRoomManager && (
-                                                        <Badge variant="outline" className="bg-yellow-500/15 text-yellow-300 border-yellow-500/30 text-[10px] font-bold">
-                                                            👑 Global Master
-                                                        </Badge>
-                                                    )}
-                                                    {activePowerCount === 0 && (
-                                                        <span className="text-xs text-slate-500 italic">No specific powers active</span>
-                                                    )}
-                                                </div>
-                                            </TableCell>
-
-                                            {/* Ghost Status */}
-                                            <TableCell className="text-center">
-                                                {powers.canGhostEntry ? (
-                                                    <span className="inline-flex items-center gap-1 text-xs text-purple-400 font-bold bg-purple-950/40 px-2.5 py-1 rounded-full border border-purple-500/30">
-                                                        <EyeOff className="h-3 w-3" /> Invisible
-                                                    </span>
-                                                ) : (
-                                                    <span className="text-xs text-slate-500">Normal</span>
-                                                )}
-                                            </TableCell>
-
-                                            {/* Actions */}
-                                            <TableCell className="text-right">
-                                                <div className="flex items-center justify-end gap-1.5">
-                                                    <Button
-                                                        size="sm"
-                                                        variant="ghost"
-                                                        onClick={() => handleEditFromTable(user)}
-                                                        className="h-8 px-3 text-xs text-amber-400 hover:text-amber-300 hover:bg-amber-950/30 rounded-lg"
-                                                    >
-                                                        Edit Powers
-                                                    </Button>
-                                                    <Button
-                                                        size="sm"
-                                                        variant="ghost"
-                                                        onClick={() => handleRevokePowers(user.userId, user.name)}
-                                                        className="h-8 px-2.5 text-xs text-rose-400 hover:text-rose-300 hover:bg-rose-950/30 rounded-lg"
-                                                        title="Revoke All Powers"
-                                                    >
-                                                        <Trash2 className="h-3.5 w-3.5" />
-                                                    </Button>
-                                                </div>
-                                            </TableCell>
-                                        </TableRow>
-                                    );
-                                })
-                            )}
+                                            </div>
+                                        </TableCell>
+                                        <TableCell>
+                                            {p.isFullPower ? (
+                                                <Badge className="bg-amber-500/20 text-amber-300 border-amber-500/40 text-[10px]">FULL POWER</Badge>
+                                            ) : p.roomScope === 'selected' ? (
+                                                <span className="text-xs text-purple-300 font-mono">Rooms: {(p.allowedRoomIds || []).join(', ') || 'None'}</span>
+                                            ) : (
+                                                <span className="text-xs text-slate-300">All Rooms</span>
+                                            )}
+                                        </TableCell>
+                                        <TableCell>
+                                            <div className="flex flex-wrap gap-1">
+                                                {p.canGhostEntry && <Badge className="bg-purple-500/15 text-purple-300 text-[10px]">Ghost</Badge>}
+                                                {p.canBypassRoomLock && <Badge className="bg-cyan-500/15 text-cyan-300 text-[10px]">Lock Bypass</Badge>}
+                                                {p.canKickAnyUser && <Badge className="bg-amber-500/15 text-amber-300 text-[10px]">Kick</Badge>}
+                                                {p.canMuteAnyUser && <Badge className="bg-sky-500/15 text-sky-300 text-[10px]">Mute</Badge>}
+                                                {p.canBanRoom && <Badge className="bg-red-500/15 text-red-300 text-[10px]">Ban Room</Badge>}
+                                                {p.canGrantAssets && <Badge className="bg-pink-500/15 text-pink-300 text-[10px]">Assets ({p.assetGrantMode})</Badge>}
+                                                {p.canManageVip && <Badge className="bg-indigo-500/15 text-indigo-300 text-[10px]">VIP Control</Badge>}
+                                            </div>
+                                        </TableCell>
+                                        <TableCell className="text-right">
+                                            <div className="flex items-center justify-end gap-1.5">
+                                                <Button size="sm" variant="ghost" onClick={() => { applySelectedUser(u); setSearchTerm(String(u.userId)); window.scrollTo({ top: 0, behavior: 'smooth' }); }} className="text-amber-400 text-xs">
+                                                    Edit
+                                                </Button>
+                                                <Button size="sm" variant="ghost" onClick={() => handleRevokePowers(u.userId, u.name)} className="text-rose-400">
+                                                    <Trash2 className="h-3.5 w-3.5" />
+                                                </Button>
+                                            </div>
+                                        </TableCell>
+                                    </TableRow>
+                                );
+                            })}
                         </TableBody>
                     </Table>
                 </CardContent>
