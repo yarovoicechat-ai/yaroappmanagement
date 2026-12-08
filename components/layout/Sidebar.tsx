@@ -26,6 +26,8 @@ interface SidebarItem {
     href?: string;
     icon: LucideIcon;
     submenu?: SubmenuItem[];
+    ownerOnly?: boolean;
+    allowedRoles?: string[];
 }
 
 interface SidebarSection {
@@ -97,9 +99,9 @@ const sidebarSections: SidebarSection[] = [
     {
         title: 'Device & Security Control',
         items: [
-            { name: 'Official ID Powers', href: '/official-id-powers', icon: Zap },
-            { name: 'Device Limits & Bans', href: '/bans/device', icon: Smartphone },
-            { name: 'ID & Account Bans', href: '/bans/id', icon: ShieldCheck }
+            { name: 'Official ID Powers', href: '/official-id-powers', icon: Zap, ownerOnly: true },
+            { name: 'Device Limits & Bans', href: '/bans/device', icon: Smartphone, allowedRoles: ['owner', 'operator'] },
+            { name: 'ID & Account Bans', href: '/bans/id', icon: ShieldCheck, allowedRoles: ['owner', 'operator'] }
         ]
     },
     {
@@ -231,6 +233,9 @@ export default function Sidebar() {
                             </h3>
                             <div className="space-y-1 pt-1">
                                 {section.items.map((item) => {
+                                    const normalizedUserRole = String(user?.role || '').toLowerCase().replace(/[-_\s]/g, '');
+                                    if (item.ownerOnly && normalizedUserRole !== 'owner') return null;
+                                    if (item.allowedRoles && !item.allowedRoles.includes(normalizedUserRole)) return null;
                                     if (item.href === '/team' && !['owner', 'operator', 'superAdmin', 'admin', 'bdLeader', 'bd-leader', 'bd', 'agency', 'host'].includes(String(user?.role))) return null;
                                     const hasSubmenu = !!item.submenu;
                                     const isExpanded = !!expandedMenus[item.name];

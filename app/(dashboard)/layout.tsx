@@ -1,5 +1,6 @@
 import Sidebar from "@/components/layout/Sidebar";
 import TopHeader from "@/components/layout/TopHeader";
+import RouteRoleGuard from "@/components/auth/RouteRoleGuard";
 
 export default function DashboardLayout({
     children,
@@ -20,7 +21,9 @@ export default function DashboardLayout({
                 <div className="flex-1 flex flex-col overflow-hidden">
                     <TopHeader />
                     <main className="relative w-full flex-1 overflow-y-auto p-4 md:p-8 custom-scrollbar">
-                        {children}
+                        <RouteRoleGuard>
+                            {children}
+                        </RouteRoleGuard>
                     </main>
                 </div>
             </div>

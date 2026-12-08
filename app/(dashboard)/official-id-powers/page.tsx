@@ -42,6 +42,7 @@ import { apiClient } from '@/lib/apiClient';
 interface OfficialPowers {
     canBanRoom: boolean;
     canBanUser: boolean;
+    canAssignRoomAdmin: boolean;
     canGhostEntry: boolean;
     canBypassRoomLock: boolean;
     canKickAnyUser: boolean;
@@ -71,6 +72,7 @@ interface EmpoweredUser {
 const DEFAULT_POWERS: OfficialPowers = {
     canBanRoom: false,
     canBanUser: false,
+    canAssignRoomAdmin: false,
     canGhostEntry: false,
     canBypassRoomLock: false,
     canKickAnyUser: false,
@@ -157,6 +159,14 @@ const BOOLEAN_POWER_DEFINITIONS = [
         description: 'Master room moderation & full room shield inside allowed scope.',
         color: 'border-yellow-500/30 text-yellow-400 bg-yellow-950/20',
         icon: ShieldCheck,
+    },
+    {
+        key: 'canAssignRoomAdmin' as const,
+        title: 'Appoint Room Admins 👑',
+        hindi: 'वॉइस रूम में किसी को भी एडमिन बनाने/हटाने का अधिकार',
+        description: 'Allows this ID to make or remove Room Admins inside voice rooms (within allowed Room Scope).',
+        color: 'border-amber-500/30 text-amber-300 bg-amber-950/20',
+        icon: Crown,
     },
     {
         key: 'canGrantAssets' as const,
@@ -265,7 +275,7 @@ export default function OfficialIdPowersPage() {
         }
         try {
             setSearching(true);
-            const res = await apiClient.get<any>(`/api/admin/official-powers/search?query=${encodeURIComponent(query)}`);
+            const res = await apiClient.get<any>(`/api/admin/official-powers/search?q=${encodeURIComponent(query)}&query=${encodeURIComponent(query)}`);
             if (res.success && Array.isArray(res.data) && res.data.length > 0) {
                 const found = res.data[0];
                 applySelectedUser(found);
@@ -294,6 +304,7 @@ export default function OfficialIdPowersPage() {
             if (key === 'isFullPower' && nextVal) {
                 next.canBanRoom = true;
                 next.canBanUser = true;
+                next.canAssignRoomAdmin = true;
                 next.canGhostEntry = true;
                 next.canBypassRoomLock = true;
                 next.canKickAnyUser = true;
@@ -837,6 +848,7 @@ export default function OfficialIdPowersPage() {
                                                 {p.canKickAnyUser && <Badge className="bg-amber-500/15 text-amber-300 text-[10px]">Kick</Badge>}
                                                 {p.canMuteAnyUser && <Badge className="bg-sky-500/15 text-sky-300 text-[10px]">Mute</Badge>}
                                                 {p.canBanRoom && <Badge className="bg-red-500/15 text-red-300 text-[10px]">Ban Room</Badge>}
+                                                {p.canAssignRoomAdmin && <Badge className="bg-amber-500/15 text-amber-300 text-[10px]">Room Admin</Badge>}
                                                 {p.canGrantAssets && <Badge className="bg-pink-500/15 text-pink-300 text-[10px]">Assets ({p.assetGrantMode})</Badge>}
                                                 {p.canManageVip && <Badge className="bg-indigo-500/15 text-indigo-300 text-[10px]">VIP Control</Badge>}
                                             </div>

@@ -76,15 +76,28 @@ export default function ReferralLinks() {
   const roleAllowedLinksMap: Record<string, string[]> = {
     owner: ['Super Admin', 'Admin', 'Operator', 'Agency', 'Host', 'Customer Service Support', 'Coin Seller'],
     operator: ['Super Admin', 'Admin', 'Agency', 'Host', 'Customer Service Support', 'Coin Seller'],
+    countryManager: ['Super Admin', 'Admin', 'Agency', 'Host', 'Customer Service Support'],
+    stateManager: ['Super Admin', 'Admin', 'Agency', 'Host', 'Customer Service Support'],
     superAdmin: ['Admin', 'Agency', 'Host', 'Customer Service Support'],
     admin: ['Agency', 'Host', 'Customer Service Support'],
+    bdLeader: ['Agency', 'Host', 'Customer Service Support'],
+    bd: ['Agency', 'Host'],
     agency: ['Host'],
     coinSeller: [],
-    customerSupport: ['Customer Service Support'],
+    customerSupport: [],
   };
 
   const userRole = user?.role || 'user';
-  const allowedRoleNames = roleAllowedLinksMap[userRole] || ['Admin', 'Agency', 'Host', 'Customer Service Support'];
+  const normalizedRole = userRole.toLowerCase().replace(/[-_\s]/g, '');
+  const canonicalRole =
+    normalizedRole === 'countrymanager' ? 'countryManager'
+    : normalizedRole === 'statemanager' ? 'stateManager'
+    : normalizedRole === 'superadmin' ? 'superAdmin'
+    : normalizedRole === 'bdleader' ? 'bdLeader'
+    : normalizedRole === 'coinseller' ? 'coinSeller'
+    : normalizedRole === 'customersupport' ? 'customerSupport'
+    : userRole;
+  const allowedRoleNames = roleAllowedLinksMap[canonicalRole] || roleAllowedLinksMap[userRole] || [];
 
   const visibleLinks = links.filter(link => allowedRoleNames.includes(link.role));
 
