@@ -21,10 +21,18 @@ export default function RouteRoleGuard({ children }: { children: React.ReactNode
     const role = String(user?.role || 'user').toLowerCase().replace(/[-_\s]/g, '');
     const isOfficialPowersRoute = pathname === '/official-id-powers' || pathname.startsWith('/official-id-powers/');
     const isBanRoute = pathname === '/bans' || pathname.startsWith('/bans/') || pathname === '/device-limits' || pathname.startsWith('/device-limits/');
+    const ownerOnlyPrefixes = ['/settings', '/logs', '/feature-flags', '/store', '/gifts', '/plans', '/king-of-kings', '/identity-vip-studio', '/games', '/emojis', '/events', '/referrals'];
+    const isOwnerOnlyRoute = isOfficialPowersRoute || (
+      ownerOnlyPrefixes.some((p) => pathname === p || pathname.startsWith(`${p}/`)) &&
+      pathname !== '/referrals/links'
+    );
+    const isOperatorAllowedRoute = ['/app-releases', '/screen-security', '/tasks', '/cp', '/family', '/live', '/cms', '/users/unique-ids', '/bd-agency-access', '/avatars', '/banners', '/ads', '/moderation', '/notifications', '/staff-requests', '/messages']
+      .some((p) => pathname === p || pathname.startsWith(`${p}/`));
 
     const blocked =
-        (isOfficialPowersRoute && role !== 'owner') ||
-        (isBanRoute && role !== 'owner' && role !== 'operator');
+        (isOwnerOnlyRoute && role !== 'owner') ||
+        (isBanRoute && role !== 'owner' && role !== 'operator') ||
+        (isOperatorAllowedRoute && role !== 'owner' && role !== 'operator');
 
     if (blocked) {
         return (
@@ -40,7 +48,9 @@ export default function RouteRoleGuard({ children }: { children: React.ReactNode
                     <p className="text-slate-400 text-sm leading-relaxed">
                         {isOfficialPowersRoute
                             ? 'Official ID Powers can only be managed by Platform Owner.'
-                            : 'ID Bans and Device Limits & Bans are restricted to Platform Owner and Operator only.'}
+                            : isOwnerOnlyRoute
+                              ? 'This management section is restricted to Platform Owner only.'
+                              : 'This management section is restricted to Platform Owner and Operator only.'}
                     </p>
                 </div>
                 <Link

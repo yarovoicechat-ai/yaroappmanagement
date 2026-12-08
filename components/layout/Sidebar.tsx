@@ -66,34 +66,35 @@ const sidebarSections: SidebarSection[] = [
         title: 'Core Console',
         items: [
             { name: 'Dashboard', href: '/', icon: LayoutDashboard },
-            { name: 'Daily Tasks & 7-Day Rewards', href: '/tasks', icon: ListTodo },
-            { name: 'Room & Seat Assets', href: '/store/room-assets', icon: Palette },
-            { name: 'App Releases (APK)', href: '/app-releases', icon: Download },
-            { name: 'Feature Flags', href: '/feature-flags', icon: Sliders },
-            { name: 'Mini-Games Management', href: '/games', icon: Gamepad2 },
-            { name: 'CP Space & Relations', href: '/cp', icon: Heart },
-            { name: 'Family Guilds', href: '/family', icon: Users },
-            { name: 'Medals & Badges', href: '/store/badges', icon: Award },
-            { name: 'Screen Security & Code', href: '/screen-security', icon: ShieldCheck },
+            { name: 'Daily Tasks & 7-Day Rewards', href: '/tasks', icon: ListTodo, allowedRoles: ['owner', 'operator'] },
+            { name: 'Room & Seat Assets', href: '/store/room-assets', icon: Palette, ownerOnly: true },
+            { name: 'App Releases (APK)', href: '/app-releases', icon: Download, allowedRoles: ['owner', 'operator'] },
+            { name: 'Feature Flags', href: '/feature-flags', icon: Sliders, ownerOnly: true },
+            { name: 'Mini-Games Management', href: '/games', icon: Gamepad2, ownerOnly: true },
+            { name: 'CP Space & Relations', href: '/cp', icon: Heart, allowedRoles: ['owner', 'operator'] },
+            { name: 'Family Guilds', href: '/family', icon: Users, allowedRoles: ['owner', 'operator'] },
+            { name: 'Medals & Badges', href: '/store/badges', icon: Award, ownerOnly: true },
+            { name: 'Screen Security & Code', href: '/screen-security', icon: ShieldCheck, allowedRoles: ['owner', 'operator'] },
             { name: 'Team & Hosting Targets', href: '/team', icon: Users },
-            { name: 'Video Live Rooms', href: '/live/rooms', icon: Radio },
-            { name: 'App Settings', href: '/settings', icon: Settings },
+            { name: 'Video Live Rooms', href: '/live/rooms', icon: Radio, allowedRoles: ['owner', 'operator'] },
+            { name: 'App Settings', href: '/settings', icon: Settings, ownerOnly: true },
             {
                 name: 'Communication Services',
                 icon: Radio,
+                ownerOnly: true,
                 submenu: [
                     { name: 'Agora Project Manager', href: '/settings/communication/agora' },
                 ],
             },
-            { name: 'Agora Project Manager', href: '/settings/communication/agora', icon: Zap },
-            { name: 'System Logs', href: '/logs', icon: Terminal }
+            { name: 'Agora Project Manager', href: '/settings/communication/agora', icon: Zap, ownerOnly: true },
+            { name: 'System Logs', href: '/logs', icon: Terminal, ownerOnly: true }
         ]
     },
     {
         title: 'Referral Management',
         items: [
-            { name: 'User Refer & Earn', href: '/referrals', icon: Share2 },
-            { name: 'Admin & Staff Referrals', href: '/referrals/links', icon: Users }
+            { name: 'User Refer & Earn', href: '/referrals', icon: Share2, ownerOnly: true },
+            { name: 'Admin & Staff Referrals', href: '/referrals/links', icon: Users, allowedRoles: ['owner', 'operator', 'countrymanager', 'statemanager', 'superadmin', 'admin', 'bdleader', 'bd', 'agency'] }
         ]
     },
     {
@@ -107,35 +108,36 @@ const sidebarSections: SidebarSection[] = [
     {
         title: 'App Content & Economy',
         items: [
-            { name: 'Room Reactions / Emojis', href: '/emojis', icon: Smile },
-            { name: 'Virtual Gifts (💎)', href: '/gifts', icon: Gift },
-            { name: 'CMS Editor', href: '/cms', icon: FileText },
+            { name: 'Room Reactions / Emojis', href: '/emojis', icon: Smile, ownerOnly: true },
+            { name: 'Virtual Gifts (💎)', href: '/gifts', icon: Gift, ownerOnly: true },
+            { name: 'CMS Editor', href: '/cms', icon: FileText, allowedRoles: ['owner', 'operator'] },
             {
                 name: 'Store Management',
                 icon: ShoppingBag,
+                ownerOnly: true,
                 submenu: storeSubmenu,
             },
-            { name: 'User Unique IDs', href: '/users/unique-ids', icon: Hash },
-            { name: 'Unique ID Levels', href: '/store/unique-id-levels', icon: Layers },
-            { name: 'App BD & Agency Access', href: '/bd-agency-access', icon: Briefcase },
-            { name: 'Recharge Plans', href: '/plans/recharge', icon: Coins },
-            { name: 'Beans Plans', href: '/plans/beans', icon: Gem },
-            { name: 'King of Kings (KOK)', href: '/king-of-kings', icon: Crown },
-            { name: 'VIP', href: '/plans/svip', icon: Sparkles },
-            { name: 'Identity Studio', href: '/identity-vip-studio', icon: Sparkles },
-            { name: 'Avatars', href: '/avatars', icon: Award },
-            { name: 'Banners', href: '/banners', icon: Layers },
-            { name: 'Ads', href: '/ads', icon: Layers },
-            { name: 'Content Moderation', href: '/moderation', icon: Settings }
+            { name: 'User Unique IDs', href: '/users/unique-ids', icon: Hash, allowedRoles: ['owner', 'operator'] },
+            { name: 'Unique ID Levels', href: '/store/unique-id-levels', icon: Layers, ownerOnly: true },
+            { name: 'App BD & Agency Access', href: '/bd-agency-access', icon: Briefcase, allowedRoles: ['owner', 'operator'] },
+            { name: 'Recharge Plans', href: '/plans/recharge', icon: Coins, ownerOnly: true },
+            { name: 'Beans Plans', href: '/plans/beans', icon: Gem, ownerOnly: true },
+            { name: 'King of Kings (KOK)', href: '/king-of-kings', icon: Crown, ownerOnly: true },
+            { name: 'VIP', href: '/plans/svip', icon: Sparkles, ownerOnly: true },
+            { name: 'Identity Studio', href: '/identity-vip-studio', icon: Sparkles, ownerOnly: true },
+            { name: 'Avatars', href: '/avatars', icon: Award, allowedRoles: ['owner', 'operator'] },
+            { name: 'Banners', href: '/banners', icon: Layers, allowedRoles: ['owner', 'operator'] },
+            { name: 'Ads', href: '/ads', icon: Layers, allowedRoles: ['owner', 'operator'] },
+            { name: 'Content Moderation', href: '/moderation', icon: Settings, allowedRoles: ['owner', 'operator'] }
         ]
     },
     {
         title: 'Events & Messaging',
         items: [
-            { name: 'Campaign Center', href: '/notifications/campaigns', icon: Bell },
-            { name: 'Events', href: '/events', icon: FileText },
-            { name: 'Staff Approval Requests', href: '/staff-requests', icon: FileCheck },
-            { name: 'Activity Messages', href: '/messages/activity', icon: MessageCircle }
+            { name: 'Campaign Center', href: '/notifications/campaigns', icon: Bell, allowedRoles: ['owner', 'operator'] },
+            { name: 'Events', href: '/events', icon: FileText, ownerOnly: true },
+            { name: 'Staff Approval Requests', href: '/staff-requests', icon: FileCheck, allowedRoles: ['owner', 'operator'] },
+            { name: 'Activity Messages', href: '/messages/activity', icon: MessageCircle, allowedRoles: ['owner', 'operator'] }
         ]
     }
 ];
@@ -226,17 +228,22 @@ export default function Sidebar() {
 
                 {/* Navigation Sections */}
                 <nav className="flex-1 space-y-5 overflow-y-auto px-3.5 py-4 custom-scrollbar">
-                    {sidebarSections.map((section, idx) => (
+                    {sidebarSections.map((section, idx) => {
+                        const normalizedUserRole = String(user?.role || '').toLowerCase().replace(/[-_\s]/g, '');
+                        const visibleItems = section.items.filter((item) => {
+                            if (item.ownerOnly && normalizedUserRole !== 'owner') return false;
+                            if (item.allowedRoles && !item.allowedRoles.includes(normalizedUserRole)) return false;
+                            if (item.href === '/team' && !['owner', 'operator', 'countrymanager', 'statemanager', 'superadmin', 'admin', 'bdleader', 'bd', 'agency', 'host'].includes(normalizedUserRole)) return false;
+                            return true;
+                        });
+                        if (visibleItems.length === 0) return null;
+                        return (
                         <div key={idx} className="space-y-1">
                             <h3 className="px-3 text-[10px] font-bold tracking-[0.2em] text-slate-500 uppercase">
                                 {section.title}
                             </h3>
                             <div className="space-y-1 pt-1">
-                                {section.items.map((item) => {
-                                    const normalizedUserRole = String(user?.role || '').toLowerCase().replace(/[-_\s]/g, '');
-                                    if (item.ownerOnly && normalizedUserRole !== 'owner') return null;
-                                    if (item.allowedRoles && !item.allowedRoles.includes(normalizedUserRole)) return null;
-                                    if (item.href === '/team' && !['owner', 'operator', 'superAdmin', 'admin', 'bdLeader', 'bd-leader', 'bd', 'agency', 'host'].includes(String(user?.role))) return null;
+                                {visibleItems.map((item) => {
                                     const hasSubmenu = !!item.submenu;
                                     const isExpanded = !!expandedMenus[item.name];
                                     const isActive = item.href ? (pathname === item.href || (item.href !== '/' && pathname.startsWith(item.href))) : false;
@@ -317,7 +324,8 @@ export default function Sidebar() {
                                 })}
                             </div>
                         </div>
-                    ))}
+                        );
+                    })}
                 </nav>
 
                 {/* Footer User Profile & Theme */}
@@ -329,7 +337,7 @@ export default function Sidebar() {
                             </div>
                             <div className="overflow-hidden">
                                 <p className="text-[9px] font-black uppercase tracking-wider text-cyan-400">
-                                    Manager
+                                    {String(user?.role || 'Manager').replace(/([A-Z])/g, ' $1').trim()}
                                 </p>
                                 <p className="text-xs font-bold text-white truncate max-w-[100px]">
                                     {user?.name || 'Manager'}

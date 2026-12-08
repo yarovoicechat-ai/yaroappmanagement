@@ -47,45 +47,49 @@ export default function TopHeader() {
         </form>
       </div>
 
-      {/* Right Section: Quick Links & Profile */}
+                    {/* Right Section: Quick Links & Profile */}
       <div className="flex items-center gap-2 sm:gap-3">
-        {/* Store Management Shortcut */}
-        <Link
-          href="/store"
-          className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-pink-500/30 bg-pink-500/10 text-pink-300 text-xs font-semibold hover:bg-pink-500/20 transition-all shadow-sm shadow-pink-500/10"
-          title="Virtual Store Catalog"
-        >
-          <ShoppingBag className="w-3.5 h-3.5 text-pink-400" />
-          <span>Store</span>
-        </Link>
+        {String(user?.role || '').toLowerCase().replace(/[-_\s]/g, '') === 'owner' && (
+          <Link
+            href="/store"
+            className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-pink-500/30 bg-pink-500/10 text-pink-300 text-xs font-semibold hover:bg-pink-500/20 transition-all shadow-sm shadow-pink-500/10"
+            title="Virtual Store Catalog"
+          >
+            <ShoppingBag className="w-3.5 h-3.5 text-pink-400" />
+            <span>Store</span>
+          </Link>
+        )}
 
-        {/* App Releases Shortcut */}
-        <Link
-          href="/app-releases"
-          className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-emerald-300 text-xs font-semibold hover:bg-emerald-500/20 transition-all shadow-sm shadow-emerald-500/10"
-          title="App Releases"
-        >
-          <Download className="w-3.5 h-3.5 text-emerald-400" />
-          <span>v0.0.2 Live</span>
-        </Link>
+        {['owner', 'operator'].includes(String(user?.role || '').toLowerCase().replace(/[-_\s]/g, '')) && (
+          <Link
+            href="/app-releases"
+            className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-emerald-300 text-xs font-semibold hover:bg-emerald-500/20 transition-all shadow-sm shadow-emerald-500/10"
+            title="App Releases"
+          >
+            <Download className="w-3.5 h-3.5 text-emerald-400" />
+            <span>v0.0.2 Live</span>
+          </Link>
+        )}
 
-        {/* System Logs Shortcut */}
-        <Link
-          href="/logs"
-          className="p-2.5 rounded-xl border border-white/10 bg-white/[0.03] text-slate-400 hover:text-white hover:border-white/20 hover:bg-white/[0.07] transition-all duration-200"
-          title="Console System Logs"
-        >
-          <Terminal className="w-4 h-4" />
-        </Link>
+        {String(user?.role || '').toLowerCase().replace(/[-_\s]/g, '') === 'owner' && (
+          <>
+            <Link
+              href="/logs"
+              className="p-2.5 rounded-xl border border-white/10 bg-white/[0.03] text-slate-400 hover:text-white hover:border-white/20 hover:bg-white/[0.07] transition-all duration-200"
+              title="Console System Logs"
+            >
+              <Terminal className="w-4 h-4" />
+            </Link>
 
-        {/* Settings Shortcut */}
-        <Link
-          href="/settings"
-          className="p-2.5 rounded-xl border border-white/10 bg-white/[0.03] text-slate-400 hover:text-white hover:border-white/20 hover:bg-white/[0.07] transition-all duration-200"
-          title="Settings"
-        >
-          <Settings className="w-4 h-4" />
-        </Link>
+            <Link
+              href="/settings"
+              className="p-2.5 rounded-xl border border-white/10 bg-white/[0.03] text-slate-400 hover:text-white hover:border-white/20 hover:bg-white/[0.07] transition-all duration-200"
+              title="Settings"
+            >
+              <Settings className="w-4 h-4" />
+            </Link>
+          </>
+        )}
 
         {/* Divider */}
         <div className="h-6 w-[1px] bg-white/10 mx-1 hidden sm:block" />
