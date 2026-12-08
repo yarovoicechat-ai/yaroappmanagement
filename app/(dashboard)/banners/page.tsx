@@ -703,6 +703,7 @@ export default function BannersPage() {
                                                 <div>
                                                     <p className="text-xs font-bold text-slate-200">Click to Choose Image File</p>
                                                     <p className="text-[10px] text-slate-400 mt-1 font-mono">PNG, JPG, WEBP, GIF (Max 5MB)</p>
+                                                    <p className="text-[10px] text-cyan-300 mt-1 font-semibold">Recommended Size: 1080 × 300 px (Party / Home) • 1080 × 390 px (Full)</p>
                                                 </div>
                                             </div>
 

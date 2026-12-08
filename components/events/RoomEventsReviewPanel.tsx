@@ -14,9 +14,11 @@ import {
   Users,
   Radio,
   Image as ImageIcon,
+  Upload,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient } from '@/lib/apiClient';
+import { uploadToCloudinary } from '@/lib/cloudinary';
 
 interface ReviewRoomEvent {
   _id: string;
@@ -107,6 +109,30 @@ export default function RoomEventsReviewPanel() {
     }
   };
 
+  const handleUpdateEventImage = async (ev: ReviewRoomEvent, file: File) => {
+    setActionId(ev._id);
+    try {
+      let url = '';
+      try {
+        const fd = new FormData();
+        fd.append('file', file);
+        const uploadRes = await apiClient.uploadFile<{ url?: string }>('/api/upload/file', fd);
+        url = uploadRes?.data?.url || '';
+      } catch (_) {}
+      if (!url) {
+        url = await uploadToCloudinary(file, 'banners');
+      }
+      if (!url) throw new Error('Image upload failed');
+      await apiClient.patch(`/api/admin/room-events/${ev._id}`, { imageUrl: url });
+      toast.success('Event image updated!');
+      await loadRoomEvents();
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to update event image');
+    } finally {
+      setActionId(null);
+    }
+  };
+
   const pendingCount = events.filter((e) => e.status === 'in_review').length;
 
   return (
@@ -175,17 +201,32 @@ export default function RoomEventsReviewPanel() {
               <Card key={ev._id} className="glass-card overflow-hidden border-border/80">
                 <CardContent className="p-4 space-y-3">
                   <div className="flex gap-3.5">
-                    {ev.imageUrl ? (
-                      <img
-                        src={ev.imageUrl}
-                        alt={ev.title}
-                        className="w-32 h-24 rounded-xl object-cover border border-border shrink-0"
-                      />
-                    ) : (
-                      <div className="w-32 h-24 rounded-xl bg-muted/40 border border-dashed border-border flex items-center justify-center shrink-0">
-                        <ImageIcon className="h-6 w-6 text-muted-foreground" />
-                      </div>
-                    )}
+                    <div className="shrink-0 space-y-1.5 w-32">
+                      {ev.imageUrl ? (
+                        <img
+                          src={ev.imageUrl}
+                          alt={ev.title}
+                          className="w-32 h-24 rounded-xl object-cover border border-border"
+                        />
+                      ) : (
+                        <div className="w-32 h-24 rounded-xl bg-muted/40 border border-dashed border-border flex items-center justify-center">
+                          <ImageIcon className="h-6 w-6 text-muted-foreground" />
+                        </div>
+                      )}
+                      <label className="w-full cursor-pointer inline-flex items-center justify-center gap-1 h-7 px-2 rounded-lg border border-border bg-muted/40 hover:bg-muted text-[11px] font-medium">
+                        <Upload className="h-3 w-3" />
+                        {actionId === ev._id ? 'Saving...' : 'Change Image'}
+                        <input
+                          type="file"
+                          accept="image/*,.png,.jpg,.jpeg,.webp,.gif"
+                          className="hidden"
+                          onChange={(e) => {
+                            const f = e.target.files?.[0];
+                            if (f) void handleUpdateEventImage(ev, f);
+                          }}
+                        />
+                      </label>
+                    </div>
 
                     <div className="flex-1 min-w-0 space-y-1">
                       <div className="flex flex-wrap items-center gap-1.5">

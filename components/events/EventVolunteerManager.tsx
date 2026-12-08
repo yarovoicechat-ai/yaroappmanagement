@@ -107,6 +107,13 @@ export default function EventVolunteerManager() {
   const [totalClaims, setTotalClaims] = useState(0);
   const [activeTab, setActiveTab] = useState<'basic' | 'advance'>('basic');
   const [loading, setLoading] = useState(true);
+  const [visuals, setVisuals] = useState({
+    thumbImageUrl: '',
+    heroBgImageUrl: '',
+    basicTaskBgImageUrl: '',
+  });
+  const [savingVisuals, setSavingVisuals] = useState(false);
+  const [uploadingVisualKey, setUploadingVisualKey] = useState<string | null>(null);
 
   // Create / Edit Modal
   const [modalOpen, setModalOpen] = useState(false);
@@ -135,6 +142,13 @@ export default function EventVolunteerManager() {
       setTasks(Array.isArray(data.tasks) ? data.tasks : []);
       setStoreItems(Array.isArray(data.storeItems) ? data.storeItems : []);
       setTotalClaims(Number(data.totalClaims || 0));
+      if (data.visuals) {
+        setVisuals({
+          thumbImageUrl: data.visuals.thumbImageUrl || '',
+          heroBgImageUrl: data.visuals.heroBgImageUrl || '',
+          basicTaskBgImageUrl: data.visuals.basicTaskBgImageUrl || '',
+        });
+      }
     } catch (err: any) {
       toast.error(err?.message || 'Failed to load Event Volunteer tasks');
     } finally {
@@ -292,6 +306,48 @@ export default function EventVolunteerManager() {
     }
   };
 
+  const handleSaveVisuals = async () => {
+    setSavingVisuals(true);
+    try {
+      await apiClient.post('/api/system-config/update', {
+        eventVolunteerThumbImage: visuals.thumbImageUrl.trim(),
+        eventVolunteerHeroBgImage: visuals.heroBgImageUrl.trim(),
+        eventVolunteerBasicTaskBgImage: visuals.basicTaskBgImageUrl.trim(),
+      });
+      toast.success('Event images & Basic Task background saved!');
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to save event images');
+    } finally {
+      setSavingVisuals(false);
+    }
+  };
+
+  const handleUploadVisualFile = async (
+    key: 'thumbImageUrl' | 'heroBgImageUrl' | 'basicTaskBgImageUrl',
+    file: File
+  ) => {
+    setUploadingVisualKey(key);
+    try {
+      let url = '';
+      try {
+        const fd = new FormData();
+        fd.append('file', file);
+        const directRes = await apiClient.uploadFile<{ url?: string }>('/api/upload/file', fd);
+        url = directRes?.data?.url || '';
+      } catch (_) {}
+      if (!url) {
+        url = await uploadToCloudinary(file, 'banners');
+      }
+      if (!url) throw new Error('Image upload failed');
+      setVisuals((prev) => ({ ...prev, [key]: url }));
+      toast.success('Image uploaded! Click Save Event Images to publish.');
+    } catch (err: any) {
+      toast.error(err?.message || 'Image upload failed');
+    } finally {
+      setUploadingVisualKey(null);
+    }
+  };
+
   const filteredTasks = tasks.filter((t) => t.tab === activeTab);
 
   return (
@@ -321,6 +377,90 @@ export default function EventVolunteerManager() {
           </Button>
         </div>
       </div>
+
+      {/* Event Strip Image, Hero Banner & Basic Task Background Config */}
+      <Card className="glass-card border-amber-500/20">
+        <CardHeader className="pb-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <CardTitle className="text-base flex items-center gap-2">
+              <Sparkles className="h-4 w-4 text-amber-400" />
+              Event Strip Image &amp; Basic Task Background Image
+            </CardTitle>
+            <Button size="sm" onClick={() => void handleSaveVisuals()} disabled={savingVisuals}>
+              {savingVisuals ? 'Saving...' : 'Save Event Images'}
+            </Button>
+          </div>
+        </CardHeader>
+        <CardContent className="grid gap-4 md:grid-cols-3">
+          {[
+            {
+              key: 'thumbImageUrl' as const,
+              label: 'Event Strip Card Image',
+              sizeHint: 'Recommended: 640 × 280 px (Ratio 2.3:1)',
+            },
+            {
+              key: 'heroBgImageUrl' as const,
+              label: 'Event Header Banner Background',
+              sizeHint: 'Recommended: 1080 × 540 px (Ratio 2:1)',
+            },
+            {
+              key: 'basicTaskBgImageUrl' as const,
+              label: 'Basic Task Section Background',
+              sizeHint: 'Recommended: 1080 × 1350 px (Portrait 4:5 / Cover)',
+            },
+          ].map((cfg) => (
+            <div key={cfg.key} className="rounded-xl border border-border/80 bg-muted/20 p-3 space-y-2.5">
+              <div>
+                <p className="text-xs font-bold text-foreground">{cfg.label}</p>
+                <p className="text-[11px] text-cyan-400 font-medium">{cfg.sizeHint}</p>
+              </div>
+              {visuals[cfg.key] ? (
+                <img
+                  src={visuals[cfg.key]}
+                  alt={cfg.label}
+                  className="w-full h-24 rounded-lg object-cover border border-border"
+                />
+              ) : (
+                <div className="w-full h-24 rounded-lg border border-dashed border-border flex items-center justify-center text-[11px] text-muted-foreground">
+                  No custom image set
+                </div>
+              )}
+              <div className="flex items-center gap-2">
+                <label className="flex-1 cursor-pointer inline-flex items-center justify-center gap-1.5 h-8 px-2.5 rounded-md border border-input bg-background text-xs font-medium hover:bg-muted">
+                  <Upload className="h-3.5 w-3.5" />
+                  {uploadingVisualKey === cfg.key ? 'Uploading...' : 'Upload Image'}
+                  <input
+                    type="file"
+                    accept="image/*,.png,.jpg,.jpeg,.webp,.gif"
+                    className="hidden"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (f) void handleUploadVisualFile(cfg.key, f);
+                    }}
+                  />
+                </label>
+                {visuals[cfg.key] ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    className="h-8 px-2 text-rose-400"
+                    onClick={() => setVisuals((prev) => ({ ...prev, [cfg.key]: '' }))}
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </Button>
+                ) : null}
+              </div>
+              <Input
+                placeholder="Or paste Image URL..."
+                value={visuals[cfg.key]}
+                onChange={(e) => setVisuals((prev) => ({ ...prev, [cfg.key]: e.target.value }))}
+                className="h-8 text-xs"
+              />
+            </div>
+          ))}
+        </CardContent>
+      </Card>
 
       {/* Basic vs Advance Tab Toggle */}
       <div className="flex items-center gap-2">

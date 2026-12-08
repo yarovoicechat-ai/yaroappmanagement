@@ -63,6 +63,8 @@ export default function RechargePlansPage() {
     const [filterType, setFilterType] = useState<string>('all');
     const [filterStatus, setFilterStatus] = useState<string>('all');
     const [viewMode, setViewMode] = useState<'grid' | 'table'>('grid');
+    const [isOfflineCoinEnabled, setIsOfflineCoinEnabled] = useState(true);
+    const [togglingOffline, setTogglingOffline] = useState(false);
 
     // Modal state
     const [isModalOpen, setIsModalOpen] = useState(false);
@@ -90,7 +92,28 @@ export default function RechargePlansPage() {
 
     useEffect(() => {
         fetchPlans();
+        apiClient.get<any>('/api/system-config/public')
+            .then((res) => {
+                if (res?.data?.isOfflineCoinEnabled !== undefined) {
+                    setIsOfflineCoinEnabled(Boolean(res.data.isOfflineCoinEnabled));
+                }
+            })
+            .catch(() => {});
     }, []);
+
+    const handleToggleOfflineCoin = async () => {
+        try {
+            setTogglingOffline(true);
+            const next = !isOfflineCoinEnabled;
+            await apiClient.post('/api/system-config/toggle', { feature: 'offlineCoin', enabled: next });
+            setIsOfflineCoinEnabled(next);
+            toast.success(`Offline Coin option is now ${next ? 'VISIBLE' : 'HIDDEN'} in mobile app`);
+        } catch (err: any) {
+            toast.error(err?.message || 'Failed to update Offline Coin visibility');
+        } finally {
+            setTogglingOffline(false);
+        }
+    };
 
     const fetchPlans = async () => {
         try {
@@ -296,6 +319,28 @@ export default function RechargePlansPage() {
                     </Button>
                 </div>
             </div>
+
+            {/* Offline Coin Visibility Control */}
+            <Card className="bg-slate-900/60 border-slate-800">
+                <CardContent className="p-4 flex flex-wrap items-center justify-between gap-4">
+                    <div>
+                        <p className="text-sm font-bold text-white">Offline Coin Sellers Visibility in Mobile App</p>
+                        <p className="text-xs text-slate-400">
+                            Toggle OFF to hide the Offline Coin Sellers option in the app&apos;s Me / Service menu. Wallet shows Coins &amp; Beans only.
+                        </p>
+                    </div>
+                    <div className="flex items-center gap-3">
+                        <Badge variant={isOfflineCoinEnabled ? 'success' : 'secondary'}>
+                            {isOfflineCoinEnabled ? 'Visible' : 'Hidden'}
+                        </Badge>
+                        <Switch
+                            checked={isOfflineCoinEnabled}
+                            disabled={togglingOffline}
+                            onCheckedChange={handleToggleOfflineCoin}
+                        />
+                    </div>
+                </CardContent>
+            </Card>
 
             {/* KPI Metric Cards */}
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">

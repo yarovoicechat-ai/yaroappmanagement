@@ -297,8 +297,8 @@ export default function SettingsPage() {
               onChange={() => toggleFeature('dailyTask', sysConfig.isDailyTaskEnabled)}
             />
             <Toggle
-              label="Offline Coin Sellers (Wallet)"
-              help="Mobile app ke Wallet aur Me screen me Offline Coin option ko LIVE ya HIDE karta hai."
+              label="Offline Coin Sellers Visibility (Hide / Show in App)"
+              help="Turn OFF to hide the Offline Coin option in Mobile App (Me screen & Offline Seller directory). Wallet keeps Coins & Beans only."
               checked={sysConfig.isOfflineCoinEnabled}
               onChange={() => toggleFeature('offlineCoin', sysConfig.isOfflineCoinEnabled)}
             />

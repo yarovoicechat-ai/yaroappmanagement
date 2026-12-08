@@ -439,7 +439,7 @@ export default function EventsPage() {
                   >
                     <Upload className="h-6 w-6" />
                     <span className="text-xs font-semibold">Click to Upload App Event Image</span>
-                    <span className="text-[11px] opacity-70">PNG, JPG, GIF, WebP (Max 10MB)</span>
+                    <span className="text-[11px] opacity-70">PNG, JPG, GIF, WebP • Recommended Size: 1080 × 450 px (2.4:1)</span>
                   </button>
                 )}
                 <Input
