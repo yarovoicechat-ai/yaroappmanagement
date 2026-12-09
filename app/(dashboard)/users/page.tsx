@@ -1019,12 +1019,13 @@ export default function UsersPage() {
 
                             {/* Custom Room ID */}
                             <div className="space-y-1.5">
-                                <label className="text-xs font-medium text-slate-300">Custom Room ID (Optional)</label>
+                                <label className="text-xs font-medium text-slate-300">Custom Room ID (Optional · Any digits)</label>
                                 <Input
                                     type="text"
-                                    placeholder="e.g. 123456789 (assigns personal room directly)"
+                                    inputMode="numeric"
+                                    placeholder="e.g. 1, 12, 777, 123456789"
                                     value={fakeUserCustomRoomId}
-                                    onChange={(e) => setFakeUserCustomRoomId(e.target.value)}
+                                    onChange={(e) => setFakeUserCustomRoomId(e.target.value.replace(/\D/g, ''))}
                                 />
                             </div>
 
