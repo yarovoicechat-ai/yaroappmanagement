@@ -58,10 +58,13 @@ export default function UsersPage() {
     const [fakeUserCoins, setFakeUserCoins] = useState('10000');
     const [fakeUserDiamonds, setFakeUserDiamonds] = useState('1000');
     const [fakeUserCustomId, setFakeUserCustomId] = useState('');
+    const [fakeUserCustomRoomId, setFakeUserCustomRoomId] = useState('');
+    const [fakeAccountType, setFakeAccountType] = useState<'fake' | 'test'>('fake');
     const [showPassword, setShowPassword] = useState(false);
     const [createLoading, setCreateLoading] = useState(false);
     const [createdUserCredentials, setCreatedUserCredentials] = useState<{
         userId: number;
+        roomId?: string;
         name: string;
         phoneNumber: string;
         password: string;
@@ -143,6 +146,7 @@ export default function UsersPage() {
         setFakeUserCoins('10000');
         setFakeUserDiamonds('1000');
         setFakeUserCustomId('');
+        setFakeUserCustomRoomId('');
         toast.info("Generated random test user credentials!");
     };
 
@@ -170,15 +174,21 @@ export default function UsersPage() {
                 gender: fakeUserGender,
                 coins: parseInt(fakeUserCoins) || 0,
                 diamonds: parseInt(fakeUserDiamonds) || 0,
+                accountType: fakeAccountType,
+                isTestAccount: fakeAccountType === 'test',
             };
             if (fakeUserCustomId.trim()) {
                 payload.customUserId = parseInt(fakeUserCustomId.trim());
+            }
+            if (fakeUserCustomRoomId.trim()) {
+                payload.customRoomId = fakeUserCustomRoomId.trim();
             }
 
             const response = await apiClient.post(API_ENDPOINTS.USERS.CREATE_FAKE, payload);
             if (response.success && response.data) {
                 const creds = response.data.loginCredentials || {
                     userId: response.data.userId,
+                    roomId: response.data.roomId,
                     name: response.data.name,
                     phoneNumber: response.data.phoneNumber,
                     password: fakeUserPassword.trim()
@@ -813,6 +823,12 @@ export default function UsersPage() {
                                     <span className="text-slate-400">User ID:</span>
                                     <span className="font-bold text-slate-100 font-mono">#{createdUserCredentials.userId}</span>
                                 </div>
+                                {createdUserCredentials.roomId ? (
+                                    <div className="flex items-center justify-between text-sm">
+                                        <span className="text-slate-400">Assigned Room ID:</span>
+                                        <span className="font-bold text-cyan-300 font-mono">#{createdUserCredentials.roomId}</span>
+                                    </div>
+                                ) : null}
                                 <div className="flex items-center justify-between text-sm">
                                     <span className="text-slate-400">Name:</span>
                                     <span className="font-semibold text-slate-100">{createdUserCredentials.name}</span>
@@ -864,7 +880,7 @@ export default function UsersPage() {
                                 <Button
                                     variant="outline"
                                     onClick={() => {
-                                        const fullCreds = `Phone: ${createdUserCredentials.phoneNumber}\nPassword: ${createdUserCredentials.password}\nUser ID: ${createdUserCredentials.userId}`;
+                                        const fullCreds = `Phone: ${createdUserCredentials.phoneNumber}\nPassword: ${createdUserCredentials.password}\nUser ID: ${createdUserCredentials.userId}${createdUserCredentials.roomId ? `\nRoom ID: ${createdUserCredentials.roomId}` : ''}`;
                                         handleCopy(fullCreds, 'Login Details');
                                     }}
                                 >
@@ -900,6 +916,31 @@ export default function UsersPage() {
                             </div>
 
                             {/* Name & Phone */}
+                            <div className="grid grid-cols-2 gap-2 p-2.5 rounded-xl bg-slate-900/90 border border-slate-800">
+                                <button
+                                    type="button"
+                                    onClick={() => setFakeAccountType('fake')}
+                                    className={`p-2 rounded-lg border text-xs font-semibold transition-all ${
+                                        fakeAccountType === 'fake'
+                                            ? 'bg-indigo-600/25 border-indigo-500 text-indigo-300'
+                                            : 'bg-slate-950 border-slate-800 text-slate-400'
+                                    }`}
+                                >
+                                    🤖 Fake User
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => setFakeAccountType('test')}
+                                    className={`p-2 rounded-lg border text-xs font-semibold transition-all ${
+                                        fakeAccountType === 'test'
+                                            ? 'bg-amber-600/25 border-amber-500 text-amber-300'
+                                            : 'bg-slate-950 border-slate-800 text-slate-400'
+                                    }`}
+                                >
+                                    🧪 Test User
+                                </button>
+                            </div>
+
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                                 <div className="space-y-1.5">
                                     <label className="text-xs font-medium text-slate-300">Full Name *</label>
@@ -974,6 +1015,17 @@ export default function UsersPage() {
                                         onChange={(e) => setFakeUserCustomId(e.target.value)}
                                     />
                                 </div>
+                            </div>
+
+                            {/* Custom Room ID */}
+                            <div className="space-y-1.5">
+                                <label className="text-xs font-medium text-slate-300">Custom Room ID (Optional)</label>
+                                <Input
+                                    type="text"
+                                    placeholder="e.g. 123456789 (assigns personal room directly)"
+                                    value={fakeUserCustomRoomId}
+                                    onChange={(e) => setFakeUserCustomRoomId(e.target.value)}
+                                />
                             </div>
 
                             {/* Initial Coins & Diamonds */}
