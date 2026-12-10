@@ -235,8 +235,8 @@ export default function FamilyManagementPage() {
 
   const handleReject = async (item: FamilyItem) => {
     const reason = window.prompt(
-      `Enter rejection reason for "${item.name}" (10,000 Coins will be refunded to creator):`,
-      'Clan creation guidelines not met'
+      `Enter rejection reason for "${item.name}" (creation fee paid, if any, will be refunded to applicant):`,
+      'Family creation guidelines not met'
     );
     if (reason === null) return;
     try {
