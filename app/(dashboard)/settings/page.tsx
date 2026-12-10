@@ -53,7 +53,7 @@ export default function SettingsPage() {
   const { user } = useAuth();
   const [settings, setSettings] = useState<AppSettings>(defaults);
   const [sysConfig, setSysConfig] = useState({
-    isFamilyEnabled: false,
+    isFamilyEnabled: true,
     isCpEnabled: false,
     isInviteEarnEnabled: false,
     isDailyTaskEnabled: true,

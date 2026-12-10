@@ -27,69 +27,37 @@ interface FamilyItem {
   _id: string;
   name: string;
   badge: string;
+  badgeText?: string;
   badgeColor?: string;
   avatar?: string;
+  cover?: string;
   coverImage?: string;
   slogan?: string;
+  notice?: string;
+  leader?: any;
   leaderId?: any;
   ranking?: number;
+  level?: number;
+  exp?: number;
   diamondsEarned?: number;
   memberCount?: number;
   maxMembers?: number;
+  approvalStatus?: 'pending' | 'approved' | 'rejected' | string;
   status?: string;
+  rejectionReason?: string;
   createdAt?: string;
 }
 
-const DEFAULT_FAMILIES: FamilyItem[] = [
-  {
-    _id: 'fam_1',
-    name: 'Royal Tigers',
-    badge: '🐅 TIGER',
-    badgeColor: '#F59E0B',
-    avatar: 'https://images.unsplash.com/photo-1546182990-dffeafbe841d?w=100&auto=format&fit=crop',
-    slogan: 'Pride of Yaro voice rooms, ruling the top rank!',
-    ranking: 1,
-    diamondsEarned: 1540000,
-    memberCount: 48,
-    maxMembers: 50,
-    status: 'active',
-  },
-  {
-    _id: 'fam_2',
-    name: 'Galaxy Warriors',
-    badge: '🌌 GALAXY',
-    badgeColor: '#8B5CF6',
-    avatar: 'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=100&auto=format&fit=crop',
-    slogan: 'Aiming for the stars together.',
-    ranking: 2,
-    diamondsEarned: 890000,
-    memberCount: 35,
-    maxMembers: 50,
-    status: 'active',
-  },
-  {
-    _id: 'fam_3',
-    name: 'Sweet Harmony',
-    badge: '🌸 HARMONY',
-    badgeColor: '#EC4899',
-    avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&auto=format&fit=crop',
-    slogan: 'Singing, chatting, and spreading love.',
-    ranking: 3,
-    diamondsEarned: 420000,
-    memberCount: 28,
-    maxMembers: 50,
-    status: 'active',
-  },
-];
-
 export default function FamilyManagementPage() {
-  const [families, setFamilies] = useState<FamilyItem[]>(DEFAULT_FAMILIES);
+  const [families, setFamilies] = useState<FamilyItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'pending' | 'approved' | 'rejected'>('all');
 
   // Feature Flag: Hide/Show Family in App
   const [isFamilyEnabled, setIsFamilyEnabled] = useState(true);
   const [togglingConfig, setTogglingConfig] = useState(false);
+  const [actionLoadingId, setActionLoadingId] = useState<string | null>(null);
 
   // Modal
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -100,8 +68,11 @@ export default function FamilyManagementPage() {
     badgeColor: '#F59E0B',
     avatar: '',
     slogan: '',
+    leaderNumericId: '',
     ranking: 1,
+    level: 1,
     maxMembers: 50,
+    approvalStatus: 'approved',
   });
 
   const fetchConfig = async () => {
@@ -116,11 +87,15 @@ export default function FamilyManagementPage() {
   const fetchFamilies = async () => {
     try {
       setLoading(true);
-      const res = await apiClient.get(API_ENDPOINTS.FAMILY.ADMIN_ALL).catch(() => null);
-      if (res?.data && Array.isArray(res.data) && res.data.length > 0) {
-        setFamilies(res.data);
-      }
-    } catch (_) {
+      const res = await apiClient.get(API_ENDPOINTS.FAMILY.ADMIN_ALL);
+      const list = Array.isArray(res?.data?.families)
+        ? res.data.families
+        : Array.isArray(res?.data)
+        ? res.data
+        : [];
+      setFamilies(list);
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to load families');
     } finally {
       setLoading(false);
     }
@@ -136,12 +111,15 @@ export default function FamilyManagementPage() {
       setTogglingConfig(true);
       const nextState = !isFamilyEnabled;
       const res = await apiClient.post(API_ENDPOINTS.SYSTEM_CONFIG.TOGGLE, {
-        feature: 'isFamilyEnabled',
+        feature: 'family',
+        isFamilyEnabled: nextState,
         enabled: nextState,
       });
-      setIsFamilyEnabled(nextState);
+      const confirmedState =
+        typeof res?.data?.isFamilyEnabled === 'boolean' ? res.data.isFamilyEnabled : nextState;
+      setIsFamilyEnabled(confirmedState);
       toast.success(
-        nextState
+        confirmedState
           ? 'Family System is now visible in Yaro App!'
           : 'Family System has been HIDDEN from Yaro App!'
       );
@@ -160,8 +138,11 @@ export default function FamilyManagementPage() {
       badgeColor: '#F59E0B',
       avatar: '',
       slogan: '',
+      leaderNumericId: '',
       ranking: families.length + 1,
+      level: 1,
       maxMembers: 50,
+      approvalStatus: 'approved',
     });
     setIsModalOpen(true);
   };
@@ -170,12 +151,15 @@ export default function FamilyManagementPage() {
     setEditingItem(item);
     setFormData({
       name: item.name || '',
-      badge: item.badge || '',
+      badge: item.badge || item.badgeText || '',
       badgeColor: item.badgeColor || '#F59E0B',
       avatar: item.avatar || '',
       slogan: item.slogan || '',
+      leaderNumericId: item.leader?.userId ? String(item.leader.userId) : '',
       ranking: item.ranking || 1,
+      level: item.level || 1,
       maxMembers: item.maxMembers || 50,
+      approvalStatus: item.approvalStatus || 'approved',
     });
     setIsModalOpen(true);
   };
@@ -189,22 +173,42 @@ export default function FamilyManagementPage() {
 
     try {
       if (editingItem) {
-        await apiClient.put(API_ENDPOINTS.FAMILY.UPDATE(editingItem._id), formData).catch(() => null);
+        const res = await apiClient.put(API_ENDPOINTS.FAMILY.UPDATE(editingItem._id), {
+          name: formData.name.trim(),
+          badge: formData.badge.trim(),
+          badgeText: formData.badge.trim().toUpperCase(),
+          badgeColor: formData.badgeColor,
+          avatar: formData.avatar.trim(),
+          slogan: formData.slogan.trim(),
+          maxMembers: Number(formData.maxMembers) || 50,
+          level: Number(formData.level) || 1,
+          approvalStatus: formData.approvalStatus,
+          isActive: formData.approvalStatus === 'approved',
+        });
+        const updated = res?.data;
         setFamilies(prev =>
-          prev.map(f => (f._id === editingItem._id ? { ...f, ...formData } : f))
+          prev.map(f => (f._id === editingItem._id ? { ...f, ...(updated || formData) } : f))
         );
         toast.success(`Family "${formData.name}" updated!`);
       } else {
-        const res = await apiClient.post(API_ENDPOINTS.FAMILY.CREATE, formData).catch(() => null);
-        const newItem: FamilyItem = res?.data || {
-          _id: `fam_${Date.now()}`,
-          ...formData,
-          memberCount: 1,
-          diamondsEarned: 0,
-          status: 'active',
-        };
-        setFamilies(prev => [newItem, ...prev]);
-        toast.success(`Family "${formData.name}" created successfully!`);
+        const res = await apiClient.post(API_ENDPOINTS.FAMILY.ADMIN_CREATE, {
+          name: formData.name.trim(),
+          badge: formData.badge.trim(),
+          badgeText: formData.badge.trim().toUpperCase(),
+          badgeColor: formData.badgeColor,
+          avatar: formData.avatar.trim(),
+          slogan: formData.slogan.trim(),
+          maxMembers: Number(formData.maxMembers) || 50,
+          leaderNumericId: formData.leaderNumericId.trim() || undefined,
+          ranking: formData.ranking,
+        });
+        const newItem: FamilyItem | undefined = res?.data?.family || res?.data;
+        if (newItem?._id) {
+          setFamilies(prev => [newItem, ...prev]);
+        } else {
+          await fetchFamilies();
+        }
+        toast.success(`Family "${formData.name}" created & activated!`);
       }
       setIsModalOpen(false);
     } catch (err: any) {
@@ -212,9 +216,51 @@ export default function FamilyManagementPage() {
     }
   };
 
-  const handleDelete = async (id: string, name: string) => {
+  const handleApprove = async (item: FamilyItem) => {
     try {
-      await apiClient.delete(API_ENDPOINTS.FAMILY.DELETE(id)).catch(() => null);
+      setActionLoadingId(item._id);
+      await apiClient.post(API_ENDPOINTS.FAMILY.APPROVE(item._id), {});
+      setFamilies(prev =>
+        prev.map(f =>
+          f._id === item._id ? { ...f, approvalStatus: 'approved', status: 'approved' } : f
+        )
+      );
+      toast.success(`Clan "${item.name}" approved and activated!`);
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to approve clan');
+    } finally {
+      setActionLoadingId(null);
+    }
+  };
+
+  const handleReject = async (item: FamilyItem) => {
+    const reason = window.prompt(
+      `Enter rejection reason for "${item.name}" (10,000 Coins will be refunded to creator):`,
+      'Clan creation guidelines not met'
+    );
+    if (reason === null) return;
+    try {
+      setActionLoadingId(item._id);
+      await apiClient.post(API_ENDPOINTS.FAMILY.REJECT(item._id), { reason });
+      setFamilies(prev =>
+        prev.map(f =>
+          f._id === item._id
+            ? { ...f, approvalStatus: 'rejected', status: 'rejected', rejectionReason: reason }
+            : f
+        )
+      );
+      toast.success(`Clan "${item.name}" rejected and Coins refunded.`);
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to reject clan');
+    } finally {
+      setActionLoadingId(null);
+    }
+  };
+
+  const handleDelete = async (id: string, name: string) => {
+    if (!window.confirm(`Dissolve and permanently delete family "${name}"?`)) return;
+    try {
+      await apiClient.delete(API_ENDPOINTS.FAMILY.DELETE(id));
       setFamilies(prev => prev.filter(f => f._id !== id));
       toast.success(`Family "${name}" dissolved`);
     } catch (err: any) {
@@ -222,9 +268,23 @@ export default function FamilyManagementPage() {
     }
   };
 
+  const pendingCount = families.filter(f => (f.approvalStatus || f.status) === 'pending').length;
+  const approvedCount = families.filter(f => {
+    const st = f.approvalStatus || f.status || 'approved';
+    return st === 'approved' || st === 'active';
+  }).length;
+  const rejectedCount = families.filter(f => (f.approvalStatus || f.status) === 'rejected').length;
+
   const filteredFamilies = families.filter(f => {
+    const st = f.approvalStatus || f.status || 'approved';
+    if (statusFilter === 'approved' && st !== 'approved' && st !== 'active') return false;
+    if (statusFilter === 'pending' && st !== 'pending') return false;
+    if (statusFilter === 'rejected' && st !== 'rejected') return false;
     const q = searchQuery.toLowerCase().trim();
-    return !q || f.name.toLowerCase().includes(q) || f.badge.toLowerCase().includes(q);
+    if (!q) return true;
+    const badgeStr = (f.badge || f.badgeText || '').toLowerCase();
+    const leaderStr = `${f.leader?.name || ''} ${f.leader?.userId || ''}`.toLowerCase();
+    return f.name.toLowerCase().includes(q) || badgeStr.includes(q) || leaderStr.includes(q);
   });
 
   return (
@@ -282,6 +342,15 @@ export default function FamilyManagementPage() {
             </div>
 
             <button
+              onClick={fetchFamilies}
+              disabled={loading}
+              className="flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-xs border border-slate-700 transition"
+            >
+              <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
+              Refresh
+            </button>
+
+            <button
               onClick={handleOpenAddModal}
               className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-violet-500 to-indigo-600 hover:from-violet-600 hover:to-indigo-700 text-white font-semibold text-xs shadow-lg shadow-violet-500/20 transition"
             >
@@ -330,16 +399,37 @@ export default function FamilyManagementPage() {
 
       {/* Families List */}
       <div className="rounded-2xl border border-slate-800 bg-slate-900/40 overflow-hidden">
-        <div className="p-4 border-b border-slate-800 flex items-center justify-between">
+        <div className="p-4 border-b border-slate-800 flex flex-wrap items-center justify-between gap-3">
           <div className="relative w-72">
             <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
             <input
               type="text"
-              placeholder="Search family by name or badge..."
+              placeholder="Search name, badge, or leader ID..."
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
               className="w-full pl-8 pr-3 py-1.5 bg-slate-950 border border-slate-800 rounded-xl text-xs text-white"
             />
+          </div>
+
+          <div className="flex items-center gap-1.5 bg-slate-950 p-1 rounded-xl border border-slate-800">
+            {([
+              { id: 'all', label: `All (${families.length})` },
+              { id: 'pending', label: `Pending (${pendingCount})` },
+              { id: 'approved', label: `Approved (${approvedCount})` },
+              { id: 'rejected', label: `Rejected (${rejectedCount})` },
+            ] as const).map(tab => (
+              <button
+                key={tab.id}
+                onClick={() => setStatusFilter(tab.id)}
+                className={`px-3 py-1 rounded-lg text-[11px] font-semibold transition ${
+                  statusFilter === tab.id
+                    ? 'bg-violet-600 text-white shadow'
+                    : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
           </div>
         </div>
 
@@ -348,64 +438,142 @@ export default function FamilyManagementPage() {
             <thead className="bg-slate-900/80 text-slate-400 text-[11px] uppercase tracking-wider border-b border-slate-800">
               <tr>
                 <th className="p-3.5">Rank</th>
-                <th className="p-3.5">Family Name</th>
-                <th className="p-3.5">Badge Title</th>
+                <th className="p-3.5">Family</th>
+                <th className="p-3.5">Badge & Level</th>
+                <th className="p-3.5">Leader</th>
                 <th className="p-3.5">Members</th>
-                <th className="p-3.5">Diamonds Earned</th>
-                <th className="p-3.5">Slogan</th>
+                <th className="p-3.5">Coins / EXP</th>
+                <th className="p-3.5">Status</th>
                 <th className="p-3.5 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-800/60">
-              {filteredFamilies.map((f, i) => (
-                <tr key={f._id} className="hover:bg-slate-800/30 transition">
-                  <td className="p-3.5">
-                    <span className="inline-flex items-center justify-center w-6 h-6 rounded-lg bg-violet-500/20 text-violet-300 font-bold">
-                      #{f.ranking || i + 1}
-                    </span>
-                  </td>
-                  <td className="p-3.5 flex items-center gap-3">
-                    <div className="w-9 h-9 rounded-xl overflow-hidden bg-slate-800 border border-slate-700">
-                      {f.avatar ? (
-                        <img src={f.avatar} alt="Avatar" className="w-full h-full object-cover" />
-                      ) : (
-                        <div className="w-full h-full flex items-center justify-center text-violet-400 font-bold">
-                          {f.name.slice(0, 1)}
-                        </div>
-                      )}
-                    </div>
-                    <span className="font-bold text-white">{f.name}</span>
-                  </td>
-                  <td className="p-3.5">
-                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-violet-500/20 text-violet-300 border border-violet-500/30">
-                      {f.badge}
-                    </span>
-                  </td>
-                  <td className="p-3.5">
-                    <span className="text-slate-300 font-medium">
-                      {f.memberCount || 1} / {f.maxMembers || 50}
-                    </span>
-                  </td>
-                  <td className="p-3.5 font-mono text-amber-400 font-bold">
-                    {(f.diamondsEarned || 0).toLocaleString()} 💎
-                  </td>
-                  <td className="p-3.5 text-slate-400 max-w-xs truncate">{f.slogan || '—'}</td>
-                  <td className="p-3.5 text-right">
-                    <button
-                      onClick={() => handleOpenEditModal(f)}
-                      className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 mr-1"
-                    >
-                      <Edit2 size={13} />
-                    </button>
-                    <button
-                      onClick={() => handleDelete(f._id, f.name)}
-                      className="p-1.5 rounded-lg text-rose-400 hover:text-rose-300 hover:bg-rose-500/10"
-                    >
-                      <Trash2 size={13} />
-                    </button>
+              {filteredFamilies.length === 0 ? (
+                <tr>
+                  <td colSpan={8} className="p-8 text-center text-slate-500">
+                    {loading ? 'Loading families...' : 'No families match this filter.'}
                   </td>
                 </tr>
-              ))}
+              ) : (
+                filteredFamilies.map((f, i) => {
+                  const status = f.approvalStatus || f.status || 'approved';
+                  const badgeLabel = f.badge || f.badgeText || 'CLAN';
+                  return (
+                    <tr key={f._id} className="hover:bg-slate-800/30 transition">
+                      <td className="p-3.5">
+                        <span className="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-violet-500/20 text-violet-300 font-bold">
+                          #{f.ranking || i + 1}
+                        </span>
+                      </td>
+                      <td className="p-3.5">
+                        <div className="flex items-center gap-3">
+                          <div className="w-9 h-9 rounded-xl overflow-hidden bg-slate-800 border border-slate-700 shrink-0">
+                            {f.avatar ? (
+                              <img src={f.avatar} alt={f.name} className="w-full h-full object-cover" />
+                            ) : (
+                              <div className="w-full h-full flex items-center justify-center text-violet-400 font-bold">
+                                {f.name.slice(0, 1)}
+                              </div>
+                            )}
+                          </div>
+                          <div>
+                            <div className="font-bold text-white">{f.name}</div>
+                            <div className="text-[11px] text-slate-400 max-w-[200px] truncate">
+                              {f.slogan || '—'}
+                            </div>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="p-3.5">
+                        <div className="flex items-center gap-1.5">
+                          <span
+                            className="px-2.5 py-0.5 rounded-full text-[10px] font-bold border"
+                            style={{
+                              backgroundColor: `${f.badgeColor || '#8B5CF6'}22`,
+                              color: f.badgeColor || '#C4B5FD',
+                              borderColor: `${f.badgeColor || '#8B5CF6'}55`,
+                            }}
+                          >
+                            {badgeLabel}
+                          </span>
+                          <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-500/10 text-amber-300 border border-amber-500/20">
+                            Lv.{f.level || 1}
+                          </span>
+                        </div>
+                      </td>
+                      <td className="p-3.5 text-xs">
+                        {f.leader ? (
+                          <div>
+                            <div className="font-medium text-white">{f.leader.name || 'Leader'}</div>
+                            <div className="text-[10px] text-slate-400">
+                              ID: {f.leader.userId || '—'}
+                            </div>
+                          </div>
+                        ) : (
+                          <span className="text-slate-500">—</span>
+                        )}
+                      </td>
+                      <td className="p-3.5">
+                        <span className="text-slate-300 font-medium">
+                          {f.memberCount || 1} / {f.maxMembers || 50}
+                        </span>
+                      </td>
+                      <td className="p-3.5 font-mono text-amber-400 font-bold">
+                        {(f.diamondsEarned || 0).toLocaleString()}
+                      </td>
+                      <td className="p-3.5">
+                        <span
+                          className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                            status === 'pending'
+                              ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
+                              : status === 'rejected'
+                              ? 'bg-rose-500/20 text-rose-300 border border-rose-500/30'
+                              : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
+                          }`}
+                        >
+                          {status}
+                        </span>
+                      </td>
+                      <td className="p-3.5 text-right whitespace-nowrap">
+                        {status === 'pending' && (
+                          <>
+                            <button
+                              onClick={() => handleApprove(f)}
+                              disabled={actionLoadingId === f._id}
+                              title="Approve Clan"
+                              className="p-1.5 rounded-lg text-emerald-400 hover:text-emerald-300 hover:bg-emerald-500/10 mr-1"
+                            >
+                              <Check size={14} />
+                            </button>
+                            <button
+                              onClick={() => handleReject(f)}
+                              disabled={actionLoadingId === f._id}
+                              title="Reject & Refund 10k Coins"
+                              className="p-1.5 rounded-lg text-amber-400 hover:text-amber-300 hover:bg-amber-500/10 mr-1"
+                            >
+                              <X size={14} />
+                            </button>
+                          </>
+                        )}
+                        <button
+                          onClick={() => handleOpenEditModal(f)}
+                          title="Edit Family"
+                          className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 mr-1"
+                        >
+                          <Edit2 size={13} />
+                        </button>
+                        <button
+                          onClick={() => handleDelete(f._id, f.name)}
+                          title="Delete Family"
+                          className="p-1.5 rounded-lg text-rose-400 hover:text-rose-300 hover:bg-rose-500/10"
+                        >
+                          <Trash2 size={13} />
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
             </tbody>
           </table>
         </div>
@@ -438,7 +606,7 @@ export default function FamilyManagementPage() {
                   <input
                     type="text"
                     required
-                    placeholder="e.g. 👑 LION"
+                    placeholder="e.g. LION"
                     value={formData.badge}
                     onChange={e => setFormData(prev => ({ ...prev, badge: e.target.value }))}
                     className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-white"
@@ -452,6 +620,55 @@ export default function FamilyManagementPage() {
                     onChange={e => setFormData(prev => ({ ...prev, maxMembers: Number(e.target.value) }))}
                     className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-white"
                   />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs text-slate-300 mb-1">
+                    {editingItem ? 'Clan Level (1-4)' : 'Leader Yaro ID (Optional)'}
+                  </label>
+                  {editingItem ? (
+                    <input
+                      type="number"
+                      min={1}
+                      max={4}
+                      value={formData.level}
+                      onChange={e => setFormData(prev => ({ ...prev, level: Number(e.target.value) }))}
+                      className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-white"
+                    />
+                  ) : (
+                    <input
+                      type="text"
+                      placeholder="Numeric User ID"
+                      value={formData.leaderNumericId}
+                      onChange={e => setFormData(prev => ({ ...prev, leaderNumericId: e.target.value }))}
+                      className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-white"
+                    />
+                  )}
+                </div>
+                <div>
+                  <label className="block text-xs text-slate-300 mb-1">
+                    {editingItem ? 'Approval Status' : 'Badge Color'}
+                  </label>
+                  {editingItem ? (
+                    <select
+                      value={formData.approvalStatus}
+                      onChange={e => setFormData(prev => ({ ...prev, approvalStatus: e.target.value }))}
+                      className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-white"
+                    >
+                      <option value="approved">Approved</option>
+                      <option value="pending">Pending</option>
+                      <option value="rejected">Rejected</option>
+                    </select>
+                  ) : (
+                    <input
+                      type="color"
+                      value={formData.badgeColor}
+                      onChange={e => setFormData(prev => ({ ...prev, badgeColor: e.target.value }))}
+                      className="w-full h-9 px-2 py-1 bg-slate-950 border border-slate-800 rounded-xl"
+                    />
+                  )}
                 </div>
               </div>
 
