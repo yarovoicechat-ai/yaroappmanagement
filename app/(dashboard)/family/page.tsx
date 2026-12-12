@@ -34,11 +34,15 @@ interface FamilyItem {
   coverImage?: string;
   slogan?: string;
   notice?: string;
+  familyRoomId?: string;
   leader?: any;
   leaderId?: any;
   ranking?: number;
   level?: number;
   exp?: number;
+  weeklyExp?: number;
+  weeklyCoins?: number;
+  lastWeekCoins?: number;
   diamondsEarned?: number;
   memberCount?: number;
   maxMembers?: number;
@@ -47,6 +51,25 @@ interface FamilyItem {
   rejectionReason?: string;
   createdAt?: string;
 }
+
+const FAMILY_LEVEL_PRESETS: Record<number, { exp: number; maxMembers: number }> = {
+  1: { exp: 0, maxMembers: 50 },
+  2: { exp: 1000, maxMembers: 100 },
+  3: { exp: 3000, maxMembers: 150 },
+  4: { exp: 6000, maxMembers: 200 },
+  5: { exp: 12000, maxMembers: 300 },
+  6: { exp: 22000, maxMembers: 400 },
+  7: { exp: 38000, maxMembers: 500 },
+  8: { exp: 60000, maxMembers: 600 },
+  9: { exp: 95000, maxMembers: 750 },
+  10: { exp: 145000, maxMembers: 900 },
+  11: { exp: 215000, maxMembers: 1050 },
+  12: { exp: 310000, maxMembers: 1200 },
+  13: { exp: 440000, maxMembers: 1350 },
+  14: { exp: 610000, maxMembers: 1500 },
+  15: { exp: 830000, maxMembers: 1650 },
+  16: { exp: 1100000, maxMembers: 1800 },
+};
 
 export default function FamilyManagementPage() {
   const [families, setFamilies] = useState<FamilyItem[]>([]);
@@ -67,10 +90,18 @@ export default function FamilyManagementPage() {
     badge: '',
     badgeColor: '#F59E0B',
     avatar: '',
+    cover: '',
     slogan: '',
+    notice: '',
+    familyRoomId: '',
     leaderNumericId: '',
     ranking: 1,
     level: 1,
+    exp: 0,
+    weeklyExp: 0,
+    weeklyCoins: 0,
+    lastWeekCoins: 0,
+    diamondsEarned: 0,
     maxMembers: 50,
     approvalStatus: 'approved',
   });
@@ -137,10 +168,18 @@ export default function FamilyManagementPage() {
       badge: '',
       badgeColor: '#F59E0B',
       avatar: '',
+      cover: '',
       slogan: '',
+      notice: '',
+      familyRoomId: '',
       leaderNumericId: '',
       ranking: families.length + 1,
       level: 1,
+      exp: 0,
+      weeklyExp: 0,
+      weeklyCoins: 0,
+      lastWeekCoins: 0,
+      diamondsEarned: 0,
       maxMembers: 50,
       approvalStatus: 'approved',
     });
@@ -154,14 +193,33 @@ export default function FamilyManagementPage() {
       badge: item.badge || item.badgeText || '',
       badgeColor: item.badgeColor || '#F59E0B',
       avatar: item.avatar || '',
+      cover: item.cover || item.coverImage || '',
       slogan: item.slogan || '',
+      notice: item.notice || '',
+      familyRoomId: item.familyRoomId || '',
       leaderNumericId: item.leader?.userId ? String(item.leader.userId) : '',
       ranking: item.ranking || 1,
       level: item.level || 1,
+      exp: Number(item.exp || 0),
+      weeklyExp: Number(item.weeklyExp || 0),
+      weeklyCoins: Number(item.weeklyCoins || 0),
+      lastWeekCoins: Number(item.lastWeekCoins || 0),
+      diamondsEarned: Number(item.diamondsEarned || 0),
       maxMembers: item.maxMembers || 50,
       approvalStatus: item.approvalStatus || 'approved',
     });
     setIsModalOpen(true);
+  };
+
+  const handleLevelPresetChange = (nextLvlRaw: number) => {
+    const nextLvl = Math.max(1, Math.min(16, Number(nextLvlRaw) || 1));
+    const preset = FAMILY_LEVEL_PRESETS[nextLvl] || FAMILY_LEVEL_PRESETS[1];
+    setFormData(prev => ({
+      ...prev,
+      level: nextLvl,
+      exp: preset.exp,
+      maxMembers: preset.maxMembers,
+    }));
   };
 
   const handleSave = async (e: React.FormEvent) => {
@@ -171,37 +229,41 @@ export default function FamilyManagementPage() {
       return;
     }
 
+    const payload: Record<string, any> = {
+      name: formData.name.trim(),
+      badge: formData.badge.trim(),
+      badgeText: formData.badge.trim().toUpperCase(),
+      badgeColor: formData.badgeColor,
+      avatar: formData.avatar.trim(),
+      cover: formData.cover.trim(),
+      slogan: formData.slogan.trim(),
+      notice: formData.notice.trim(),
+      familyRoomId: formData.familyRoomId.trim(),
+      maxMembers: Number(formData.maxMembers) || 50,
+      level: Math.max(1, Math.min(16, Number(formData.level) || 1)),
+      exp: Math.max(0, Number(formData.exp) || 0),
+      weeklyExp: Math.max(0, Number(formData.weeklyExp) || 0),
+      weeklyCoins: Math.max(0, Number(formData.weeklyCoins) || 0),
+      lastWeekCoins: Math.max(0, Number(formData.lastWeekCoins) || 0),
+      diamondsEarned: Math.max(0, Number(formData.diamondsEarned) || 0),
+      ranking: Math.max(1, Number(formData.ranking) || 1),
+      approvalStatus: formData.approvalStatus,
+      isActive: formData.approvalStatus === 'approved',
+    };
+    if (formData.leaderNumericId.trim()) {
+      payload.leaderNumericId = formData.leaderNumericId.trim();
+    }
+
     try {
       if (editingItem) {
-        const res = await apiClient.put(API_ENDPOINTS.FAMILY.UPDATE(editingItem._id), {
-          name: formData.name.trim(),
-          badge: formData.badge.trim(),
-          badgeText: formData.badge.trim().toUpperCase(),
-          badgeColor: formData.badgeColor,
-          avatar: formData.avatar.trim(),
-          slogan: formData.slogan.trim(),
-          maxMembers: Number(formData.maxMembers) || 50,
-          level: Number(formData.level) || 1,
-          approvalStatus: formData.approvalStatus,
-          isActive: formData.approvalStatus === 'approved',
-        });
+        const res = await apiClient.put(API_ENDPOINTS.FAMILY.UPDATE(editingItem._id), payload);
         const updated = res?.data;
         setFamilies(prev =>
-          prev.map(f => (f._id === editingItem._id ? { ...f, ...(updated || formData) } : f))
+          prev.map(f => (f._id === editingItem._id ? { ...f, ...(updated || payload) } : f))
         );
         toast.success(`Family "${formData.name}" updated!`);
       } else {
-        const res = await apiClient.post(API_ENDPOINTS.FAMILY.ADMIN_CREATE, {
-          name: formData.name.trim(),
-          badge: formData.badge.trim(),
-          badgeText: formData.badge.trim().toUpperCase(),
-          badgeColor: formData.badgeColor,
-          avatar: formData.avatar.trim(),
-          slogan: formData.slogan.trim(),
-          maxMembers: Number(formData.maxMembers) || 50,
-          leaderNumericId: formData.leaderNumericId.trim() || undefined,
-          ranking: formData.ranking,
-        });
+        const res = await apiClient.post(API_ENDPOINTS.FAMILY.ADMIN_CREATE, payload);
         const newItem: FamilyItem | undefined = res?.data?.family || res?.data;
         if (newItem?._id) {
           setFamilies(prev => [newItem, ...prev]);
@@ -518,8 +580,10 @@ export default function FamilyManagementPage() {
                           {f.memberCount || 1} / {f.maxMembers || 50}
                         </span>
                       </td>
-                      <td className="p-3.5 font-mono text-amber-400 font-bold">
-                        {(f.diamondsEarned || 0).toLocaleString()}
+                      <td className="p-3.5 font-mono">
+                        <div className="text-amber-400 font-bold">{(f.diamondsEarned || 0).toLocaleString()} Coins</div>
+                        <div className="text-[10px] text-violet-300">{(f.exp || 0).toLocaleString()} EXP</div>
+                        <div className="text-[10px] text-slate-400">Wk: {(f.weeklyCoins || 0).toLocaleString()}</div>
                       </td>
                       <td className="p-3.5">
                         <span
@@ -548,7 +612,7 @@ export default function FamilyManagementPage() {
                             <button
                               onClick={() => handleReject(f)}
                               disabled={actionLoadingId === f._id}
-                              title="Reject & Refund 10k Coins"
+                              title="Reject & Refund Creation Fee"
                               className="p-1.5 rounded-lg text-amber-400 hover:text-amber-300 hover:bg-amber-500/10 mr-1"
                             >
                               <X size={14} />
@@ -582,30 +646,44 @@ export default function FamilyManagementPage() {
       {/* Modal */}
       {isModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="max-w-md w-full bg-slate-900 border border-violet-500/30 rounded-3xl p-6 shadow-2xl">
+          <div className="max-w-2xl w-full max-h-[90vh] overflow-y-auto bg-slate-900 border border-violet-500/30 rounded-3xl p-6 shadow-2xl">
             <h3 className="text-base font-bold text-white mb-4 flex items-center gap-2">
               <Users size={18} className="text-violet-400" />
               {editingItem ? `Edit Family "${editingItem.name}"` : 'Create New Family'}
             </h3>
 
             <form onSubmit={handleSave} className="space-y-4">
-              <div>
-                <label className="block text-xs text-slate-300 mb-1">Family Name</label>
-                <input
-                  type="text"
-                  required
-                  value={formData.name}
-                  onChange={e => setFormData(prev => ({ ...prev, name: e.target.value }))}
-                  className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-white"
-                />
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs text-slate-300 mb-1">Family Name</label>
+                  <input
+                    type="text"
+                    required
+                    maxLength={20}
+                    value={formData.name}
+                    onChange={e => setFormData(prev => ({ ...prev, name: e.target.value }))}
+                    className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs text-slate-300 mb-1">Family ID / Code (Optional)</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. FAM8888"
+                    value={formData.familyRoomId}
+                    onChange={e => setFormData(prev => ({ ...prev, familyRoomId: e.target.value }))}
+                    className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-white"
+                  />
+                </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-3 gap-3">
                 <div>
                   <label className="block text-xs text-slate-300 mb-1">Badge Tag</label>
                   <input
                     type="text"
                     required
+                    maxLength={8}
                     placeholder="e.g. LION"
                     value={formData.badge}
                     onChange={e => setFormData(prev => ({ ...prev, badge: e.target.value }))}
@@ -613,9 +691,58 @@ export default function FamilyManagementPage() {
                   />
                 </div>
                 <div>
+                  <label className="block text-xs text-slate-300 mb-1">Badge Color</label>
+                  <input
+                    type="color"
+                    value={formData.badgeColor}
+                    onChange={e => setFormData(prev => ({ ...prev, badgeColor: e.target.value }))}
+                    className="w-full h-9 px-2 py-1 bg-slate-950 border border-slate-800 rounded-xl"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs text-slate-300 mb-1">Approval Status</label>
+                  <select
+                    value={formData.approvalStatus}
+                    onChange={e => setFormData(prev => ({ ...prev, approvalStatus: e.target.value }))}
+                    className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-white"
+                  >
+                    <option value="approved">Approved</option>
+                    <option value="pending">Pending</option>
+                    <option value="rejected">Rejected</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-xs text-slate-300 mb-1">Family Level (1 - 16)</label>
+                  <select
+                    value={formData.level}
+                    onChange={e => handleLevelPresetChange(Number(e.target.value))}
+                    className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-white"
+                  >
+                    {Array.from({ length: 16 }, (_, idx) => idx + 1).map(lvl => (
+                      <option key={lvl} value={lvl}>
+                        Lv.{lvl} ({FAMILY_LEVEL_PRESETS[lvl].maxMembers} Members)
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs text-slate-300 mb-1">Total Family EXP</label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={formData.exp}
+                    onChange={e => setFormData(prev => ({ ...prev, exp: Number(e.target.value) }))}
+                    className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-white"
+                  />
+                </div>
+                <div>
                   <label className="block text-xs text-slate-300 mb-1">Max Capacity</label>
                   <input
                     type="number"
+                    min={1}
                     value={formData.maxMembers}
                     onChange={e => setFormData(prev => ({ ...prev, maxMembers: Number(e.target.value) }))}
                     className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-white"
@@ -623,64 +750,93 @@ export default function FamilyManagementPage() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-4 gap-3">
                 <div>
-                  <label className="block text-xs text-slate-300 mb-1">
-                    {editingItem ? 'Clan Level (1-4)' : 'Leader Yaro ID (Optional)'}
-                  </label>
-                  {editingItem ? (
-                    <input
-                      type="number"
-                      min={1}
-                      max={4}
-                      value={formData.level}
-                      onChange={e => setFormData(prev => ({ ...prev, level: Number(e.target.value) }))}
-                      className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-white"
-                    />
-                  ) : (
-                    <input
-                      type="text"
-                      placeholder="Numeric User ID"
-                      value={formData.leaderNumericId}
-                      onChange={e => setFormData(prev => ({ ...prev, leaderNumericId: e.target.value }))}
-                      className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-white"
-                    />
-                  )}
+                  <label className="block text-xs text-slate-300 mb-1">Honor / Total Coins</label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={formData.diamondsEarned}
+                    onChange={e => setFormData(prev => ({ ...prev, diamondsEarned: Number(e.target.value) }))}
+                    className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-white"
+                  />
                 </div>
                 <div>
-                  <label className="block text-xs text-slate-300 mb-1">
-                    {editingItem ? 'Approval Status' : 'Badge Color'}
-                  </label>
-                  {editingItem ? (
-                    <select
-                      value={formData.approvalStatus}
-                      onChange={e => setFormData(prev => ({ ...prev, approvalStatus: e.target.value }))}
-                      className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-white"
-                    >
-                      <option value="approved">Approved</option>
-                      <option value="pending">Pending</option>
-                      <option value="rejected">Rejected</option>
-                    </select>
-                  ) : (
-                    <input
-                      type="color"
-                      value={formData.badgeColor}
-                      onChange={e => setFormData(prev => ({ ...prev, badgeColor: e.target.value }))}
-                      className="w-full h-9 px-2 py-1 bg-slate-950 border border-slate-800 rounded-xl"
-                    />
-                  )}
+                  <label className="block text-xs text-slate-300 mb-1">This Week Coins</label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={formData.weeklyCoins}
+                    onChange={e => setFormData(prev => ({ ...prev, weeklyCoins: Number(e.target.value) }))}
+                    className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs text-slate-300 mb-1">Last Week Coins</label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={formData.lastWeekCoins}
+                    onChange={e => setFormData(prev => ({ ...prev, lastWeekCoins: Number(e.target.value) }))}
+                    className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs text-slate-300 mb-1">Weekly EXP</label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={formData.weeklyExp}
+                    onChange={e => setFormData(prev => ({ ...prev, weeklyExp: Number(e.target.value) }))}
+                    className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-white"
+                  />
                 </div>
               </div>
 
-              <div>
-                <label className="block text-xs text-slate-300 mb-1">Avatar / Logo Image URL</label>
-                <input
-                  type="text"
-                  placeholder="https://..."
-                  value={formData.avatar}
-                  onChange={e => setFormData(prev => ({ ...prev, avatar: e.target.value }))}
-                  className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-white"
-                />
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs text-slate-300 mb-1">Leader Yaro ID (Numeric)</label>
+                  <input
+                    type="text"
+                    placeholder="Numeric User ID"
+                    value={formData.leaderNumericId}
+                    onChange={e => setFormData(prev => ({ ...prev, leaderNumericId: e.target.value }))}
+                    className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs text-slate-300 mb-1">Ranking Position (#)</label>
+                  <input
+                    type="number"
+                    min={1}
+                    value={formData.ranking}
+                    onChange={e => setFormData(prev => ({ ...prev, ranking: Number(e.target.value) }))}
+                    className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-white"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs text-slate-300 mb-1">Avatar / Logo Image URL</label>
+                  <input
+                    type="text"
+                    placeholder="https://..."
+                    value={formData.avatar}
+                    onChange={e => setFormData(prev => ({ ...prev, avatar: e.target.value }))}
+                    className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs text-slate-300 mb-1">Cover Image URL (Optional)</label>
+                  <input
+                    type="text"
+                    placeholder="https://..."
+                    value={formData.cover}
+                    onChange={e => setFormData(prev => ({ ...prev, cover: e.target.value }))}
+                    className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-white"
+                  />
+                </div>
               </div>
 
               <div>
@@ -690,6 +846,17 @@ export default function FamilyManagementPage() {
                   placeholder="Together we conquer..."
                   value={formData.slogan}
                   onChange={e => setFormData(prev => ({ ...prev, slogan: e.target.value }))}
+                  className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-white"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs text-slate-300 mb-1">Family Notification / Announcement</label>
+                <textarea
+                  rows={2}
+                  placeholder="Welcome to our family!"
+                  value={formData.notice}
+                  onChange={e => setFormData(prev => ({ ...prev, notice: e.target.value }))}
                   className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-white"
                 />
               </div>
