@@ -20,6 +20,8 @@ import {
   Sparkles,
   ExternalLink,
   Sliders,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiClient } from '@/lib/apiClient';
@@ -28,17 +30,21 @@ import EventVolunteerManager from '@/components/events/EventVolunteerManager';
 import RoomEventsReviewPanel from '@/components/events/RoomEventsReviewPanel';
 
 type EventStatus = 'draft' | 'published' | 'closed';
+type EventKind = 'standard' | 'winter' | 'christmas';
 
 interface ActivityEvent {
   _id: string;
   title: string;
   description: string;
+  eventType?: EventKind;
   audience: string;
   rewardCoins: number;
   imageUrl?: string;
+  roomImageUrl?: string;
   actionUrl?: string;
   priority?: number;
   isActive?: boolean;
+  isHidden?: boolean;
   startAt: string;
   endAt?: string;
   status: EventStatus;
@@ -55,12 +61,14 @@ const toLocalDatetimeInput = (iso?: string) => {
 const createInitialForm = () => ({
   title: '',
   description: '',
+  eventType: 'standard' as EventKind,
   audience: 'all',
   rewardCoins: '0',
   priority: '0',
   startAt: toLocalDatetimeInput(),
   endAt: '',
   imageUrl: '',
+  roomImageUrl: '',
   actionUrl: '',
   publishNow: true,
 });
@@ -108,27 +116,36 @@ export default function EventsPage() {
   // Create form image upload state
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState('');
+  const [roomImageFile, setRoomImageFile] = useState<File | null>(null);
+  const [roomImagePreview, setRoomImagePreview] = useState('');
   const [uploadingImage, setUploadingImage] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const roomFileInputRef = useRef<HTMLInputElement>(null);
 
   // Edit modal state
   const [editingEvent, setEditingEvent] = useState<{
     _id: string;
     title: string;
     description: string;
+    eventType: EventKind;
     audience: string;
     rewardCoins: string;
     priority: string;
     startAt: string;
     endAt: string;
     imageUrl: string;
+    roomImageUrl: string;
     actionUrl: string;
     status: EventStatus;
+    isHidden: boolean;
   } | null>(null);
   const [editImageFile, setEditImageFile] = useState<File | null>(null);
   const [editImagePreview, setEditImagePreview] = useState('');
+  const [editRoomImageFile, setEditRoomImageFile] = useState<File | null>(null);
+  const [editRoomImagePreview, setEditRoomImagePreview] = useState('');
   const [editSaving, setEditSaving] = useState(false);
   const editFileInputRef = useRef<HTMLInputElement>(null);
+  const editRoomFileInputRef = useRef<HTMLInputElement>(null);
 
   const loadEvents = useCallback(async () => {
     setLoading(true);
@@ -201,6 +218,32 @@ export default function EventsPage() {
     reader.readAsDataURL(file);
   };
 
+  const handleSelectRoomImage = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 10 * 1024 * 1024) {
+      toast.error('Room image size 10MB se kam honi chahiye');
+      return;
+    }
+    setRoomImageFile(file);
+    const reader = new FileReader();
+    reader.onload = (ev) => setRoomImagePreview(String(ev.target?.result || ''));
+    reader.readAsDataURL(file);
+  };
+
+  const handleSelectEditRoomImage = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 10 * 1024 * 1024) {
+      toast.error('Room image size 10MB se kam honi chahiye');
+      return;
+    }
+    setEditRoomImageFile(file);
+    const reader = new FileReader();
+    reader.onload = (ev) => setEditRoomImagePreview(String(ev.target?.result || ''));
+    reader.readAsDataURL(file);
+  };
+
   const createEvent = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.title.trim()) {
@@ -213,11 +256,16 @@ export default function EventsPage() {
       if (imageFile) {
         finalImageUrl = await uploadEventImage(imageFile);
       }
+      let finalRoomImageUrl = form.roomImageUrl.trim();
+      if (roomImageFile) {
+        finalRoomImageUrl = await uploadEventImage(roomImageFile);
+      }
 
       const res = await apiClient.post<ActivityEvent>('/api/admin/events', {
         ...form,
         description: form.description.trim() || form.title.trim(),
         imageUrl: finalImageUrl,
+        roomImageUrl: finalRoomImageUrl,
         rewardCoins: Number(form.rewardCoins) || 0,
         priority: Number(form.priority) || 0,
         startAt: form.startAt ? new Date(form.startAt).toISOString() : new Date().toISOString(),
@@ -227,7 +275,10 @@ export default function EventsPage() {
       setForm(createInitialForm());
       setImageFile(null);
       setImagePreview('');
+      setRoomImageFile(null);
+      setRoomImagePreview('');
       if (fileInputRef.current) fileInputRef.current.value = '';
+      if (roomFileInputRef.current) roomFileInputRef.current.value = '';
       await loadEvents();
     } catch (error: any) {
       toast.error(error?.message || 'Event save nahi hua');
@@ -241,17 +292,22 @@ export default function EventsPage() {
       _id: event._id,
       title: event.title || '',
       description: event.description || '',
+      eventType: (event.eventType || 'standard') as EventKind,
       audience: event.audience || 'all',
       rewardCoins: String(event.rewardCoins || 0),
       priority: String(event.priority || 0),
       startAt: toLocalDatetimeInput(event.startAt),
       endAt: event.endAt ? toLocalDatetimeInput(event.endAt) : '',
       imageUrl: event.imageUrl || '',
+      roomImageUrl: event.roomImageUrl || '',
       actionUrl: event.actionUrl || '',
       status: event.status,
+      isHidden: Boolean(event.isHidden),
     });
     setEditImageFile(null);
     setEditImagePreview(event.imageUrl || '');
+    setEditRoomImageFile(null);
+    setEditRoomImagePreview(event.roomImageUrl || '');
   };
 
   const saveEditedEvent = async (e: React.FormEvent) => {
@@ -263,28 +319,48 @@ export default function EventsPage() {
       if (editImageFile) {
         finalImageUrl = await uploadEventImage(editImageFile);
       }
+      let finalRoomImageUrl = editingEvent.roomImageUrl.trim();
+      if (editRoomImageFile) {
+        finalRoomImageUrl = await uploadEventImage(editRoomImageFile);
+      }
 
       const res = await apiClient.patch<ActivityEvent>(`/api/admin/events/${editingEvent._id}`, {
         title: editingEvent.title.trim(),
         description: editingEvent.description.trim() || editingEvent.title.trim(),
+        eventType: editingEvent.eventType,
         audience: editingEvent.audience,
         rewardCoins: Number(editingEvent.rewardCoins) || 0,
         priority: Number(editingEvent.priority) || 0,
         imageUrl: finalImageUrl,
+        roomImageUrl: finalRoomImageUrl,
         actionUrl: editingEvent.actionUrl.trim(),
         startAt: editingEvent.startAt ? new Date(editingEvent.startAt).toISOString() : undefined,
         endAt: editingEvent.endAt ? new Date(editingEvent.endAt).toISOString() : '',
         status: editingEvent.status,
+        isHidden: editingEvent.isHidden,
       });
       toast.success(res.message || 'Event updated');
       setEditingEvent(null);
       setEditImageFile(null);
       setEditImagePreview('');
+      setEditRoomImageFile(null);
+      setEditRoomImagePreview('');
       await loadEvents();
     } catch (error: any) {
       toast.error(error?.message || 'Event update failed');
     } finally {
       setEditSaving(false);
+    }
+  };
+
+  const toggleHideEvent = async (event: ActivityEvent) => {
+    const nextHidden = !event.isHidden;
+    try {
+      await apiClient.patch(`/api/admin/events/${event._id}`, { isHidden: nextHidden });
+      toast.success(nextHidden ? `"${event.title}" app se hide ho gaya` : `"${event.title}" app me show ho gaya`);
+      await loadEvents();
+    } catch (error: any) {
+      toast.error(error?.message || 'Visibility update failed');
     }
   };
 
@@ -320,7 +396,7 @@ export default function EventsPage() {
     }
   };
 
-  const activeLiveEvents = events.filter((ev) => ev.status === 'published' && ev.isActive !== false);
+  const activeLiveEvents = events.filter((ev) => ev.status === 'published' && ev.isActive !== false && !ev.isHidden);
 
   return (
     <div className="space-y-6">
@@ -453,6 +529,94 @@ export default function EventsPage() {
                 />
               </div>
 
+              {/* Room Event Widget Image Upload Box */}
+              <div className="space-y-2">
+                <label className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5">
+                  <ImageIcon className="h-3.5 w-3.5 text-amber-500" />
+                  Room Event Image (Voice Room me dikhne wala image)
+                </label>
+                <input
+                  ref={roomFileInputRef}
+                  type="file"
+                  accept="image/*,.gif,.webp,.png,.jpg,.jpeg"
+                  onChange={handleSelectRoomImage}
+                  className="hidden"
+                />
+                {roomImagePreview || form.roomImageUrl ? (
+                  <div className="relative rounded-xl overflow-hidden border border-border bg-muted/30">
+                    <img
+                      src={roomImagePreview || form.roomImageUrl}
+                      alt="Room event preview"
+                      className="w-full h-24 object-cover"
+                    />
+                    <div className="absolute top-2 right-2 flex gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => roomFileInputRef.current?.click()}
+                        className="px-2 py-1 rounded-md bg-black/70 text-white text-xs font-medium"
+                      >
+                        Change
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setRoomImageFile(null);
+                          setRoomImagePreview('');
+                          setForm((prev) => ({ ...prev, roomImageUrl: '' }));
+                          if (roomFileInputRef.current) roomFileInputRef.current.value = '';
+                        }}
+                        className="p-1 rounded-md bg-rose-600/90 text-white"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => roomFileInputRef.current?.click()}
+                    className="w-full h-20 rounded-xl border-2 border-dashed border-amber-500/30 hover:border-amber-500/60 bg-amber-500/5 flex flex-col items-center justify-center gap-1 text-muted-foreground hover:text-foreground transition-colors"
+                  >
+                    <Upload className="h-5 w-5 text-amber-500" />
+                    <span className="text-xs font-semibold">Upload Room Event Image (90×68 / 4:3)</span>
+                  </button>
+                )}
+                <Input
+                  placeholder="Or paste Room Image URL (optional)"
+                  value={form.roomImageUrl}
+                  onChange={(e) => {
+                    setRoomImageFile(null);
+                    setRoomImagePreview(e.target.value);
+                    setForm({ ...form, roomImageUrl: e.target.value });
+                  }}
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] text-muted-foreground mb-1">Event Type</label>
+                <select
+                  className="w-full h-10 rounded-md border border-input bg-background px-2 text-xs"
+                  value={form.eventType}
+                  onChange={(e) => {
+                    const nextType = e.target.value as EventKind;
+                    setForm({
+                      ...form,
+                      eventType: nextType,
+                      actionUrl:
+                        nextType === 'winter'
+                          ? 'WinterEvent'
+                          : nextType === 'christmas'
+                            ? 'ChristmasEvent'
+                            : form.actionUrl,
+                    });
+                  }}
+                >
+                  <option value="standard">Standard Event</option>
+                  <option value="winter">❄️ Winter Event (Top 1–10 Rewards)</option>
+                  <option value="christmas">🎄 Christmas Event (Top 1–10 Rewards)</option>
+                </select>
+              </div>
+
               <Input
                 placeholder="Event title *"
                 maxLength={120}
@@ -583,6 +747,22 @@ export default function EventsPage() {
                       <div className="space-y-1.5 min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
                           <h3 className="font-bold text-base truncate">{event.title}</h3>
+                          {event.eventType === 'winter' && (
+                            <Badge variant="default" className="bg-sky-600 text-white text-[10px]">
+                              ❄️ Winter Event
+                            </Badge>
+                          )}
+                          {event.eventType === 'christmas' && (
+                            <Badge variant="default" className="bg-red-600 text-white text-[10px]">
+                              🎄 Christmas Event
+                            </Badge>
+                          )}
+                          {event.isHidden && (
+                            <Badge variant="destructive" className="text-[10px]">
+                              <EyeOff className="h-3 w-3 mr-1" />
+                              Hidden from App
+                            </Badge>
+                          )}
                           <Badge
                             variant={
                               event.status === 'published'
@@ -598,6 +778,11 @@ export default function EventsPage() {
                             <Sliders className="h-3 w-3 mr-1" />
                             Priority {event.priority ?? 0}
                           </Badge>
+                          {event.roomImageUrl ? (
+                            <Badge variant="outline" className="text-[10px] border-amber-500/40 text-amber-500">
+                              Room Image Set
+                            </Badge>
+                          ) : null}
                         </div>
                         <p className="text-sm text-muted-foreground line-clamp-2 whitespace-pre-wrap">
                           {event.description}
@@ -621,6 +806,23 @@ export default function EventsPage() {
                     </div>
 
                     <div className="flex flex-wrap sm:flex-col gap-1.5 h-fit shrink-0">
+                      <Button
+                        size="sm"
+                        variant={event.isHidden ? 'default' : 'outline'}
+                        onClick={() => void toggleHideEvent(event)}
+                      >
+                        {event.isHidden ? (
+                          <>
+                            <Eye className="h-3.5 w-3.5 mr-1" />
+                            Show
+                          </>
+                        ) : (
+                          <>
+                            <EyeOff className="h-3.5 w-3.5 mr-1" />
+                            Hide
+                          </>
+                        )}
+                      </Button>
                       {event.status === 'draft' && (
                         <Button size="sm" onClick={() => void publish(event._id)}>
                           <Send className="h-3.5 w-3.5 mr-1" />
@@ -727,6 +929,77 @@ export default function EventsPage() {
                   setEditingEvent({ ...editingEvent, imageUrl: e.target.value });
                 }}
               />
+
+              {/* Room Event Image in Edit Modal */}
+              <div className="space-y-1.5 pt-1">
+                <label className="text-xs font-semibold text-amber-500 flex items-center gap-1.5">
+                  <ImageIcon className="h-3.5 w-3.5" />
+                  Room Event Image (Voice Room Widget)
+                </label>
+                <input
+                  ref={editRoomFileInputRef}
+                  type="file"
+                  accept="image/*"
+                  onChange={handleSelectEditRoomImage}
+                  className="hidden"
+                />
+                {editRoomImagePreview || editingEvent.roomImageUrl ? (
+                  <div className="relative rounded-xl overflow-hidden border border-border">
+                    <img
+                      src={editRoomImagePreview || editingEvent.roomImageUrl}
+                      alt="Room event preview"
+                      className="w-full h-24 object-cover"
+                    />
+                    <div className="absolute top-2 right-2 flex gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => editRoomFileInputRef.current?.click()}
+                        className="px-2 py-1 rounded-md bg-black/75 text-white text-xs font-medium"
+                      >
+                        Change Room Image
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditRoomImageFile(null);
+                          setEditRoomImagePreview('');
+                          setEditingEvent({ ...editingEvent, roomImageUrl: '' });
+                        }}
+                        className="p-1 rounded-md bg-rose-600 text-white"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => editRoomFileInputRef.current?.click()}
+                    className="w-full h-20 rounded-xl border-2 border-dashed border-amber-500/30 flex flex-col items-center justify-center gap-1 text-muted-foreground hover:text-foreground"
+                  >
+                    <Upload className="h-4 w-4 text-amber-500" />
+                    <span className="text-xs font-semibold">Upload Room Event Image</span>
+                  </button>
+                )}
+                <Input
+                  placeholder="Room Image URL (optional)"
+                  value={editingEvent.roomImageUrl}
+                  onChange={(e) => {
+                    setEditRoomImageFile(null);
+                    setEditRoomImagePreview(e.target.value);
+                    setEditingEvent({ ...editingEvent, roomImageUrl: e.target.value });
+                  }}
+                />
+              </div>
+
+              <label className="flex items-center gap-2 text-xs font-medium cursor-pointer py-1">
+                <input
+                  type="checkbox"
+                  checked={editingEvent.isHidden}
+                  onChange={(e) => setEditingEvent({ ...editingEvent, isHidden: e.target.checked })}
+                />
+                Hide this event from App &amp; Voice Rooms
+              </label>
               <Input
                 placeholder="Event Title *"
                 required
