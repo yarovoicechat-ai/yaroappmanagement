@@ -65,7 +65,7 @@ const normalize = (value: unknown) => String(value || '').toLowerCase().replace(
 
 const isAdminOperatorRequest = (request: StaffRequest) => {
   const token = normalize(request.role || request.requestType);
-  return token.includes('host') || token.includes('agency') || token.includes('admin') || token.includes('bd') || token.includes('operator') || token.includes('support') || token.includes('seller');
+  return token.includes('host') || token.includes('agency') || token.includes('admin') || token.includes('bd') || token.includes('operator') || token.includes('support') || token.includes('seller') || token.includes('countrymanager') || token.includes('statemanager');
 };
 
 const getApprovalStage = (request: StaffRequest) => {
