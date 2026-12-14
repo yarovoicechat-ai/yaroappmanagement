@@ -217,10 +217,11 @@ export const API_ENDPOINTS = {
         DELETE: (id: string) => `/api/family/admin/${id}`,
     },
 
-    // Couple (CP) System
+    // Couple (CP) & Relationship System
     CP: {
         LIST: '/api/couple',
         ADMIN_ALL: '/api/couple/admin/all',
+        CREATE: '/api/couple/admin/create',
         UPDATE: (id: string) => `/api/couple/admin/${id}`,
         DELETE: (id: string) => `/api/couple/admin/${id}`,
     },

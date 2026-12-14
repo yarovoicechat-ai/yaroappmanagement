@@ -29,6 +29,7 @@ export interface GiftFormData {
     diamond?: number;
     diamonds?: number;
     category: string;
+    relationType?: 'none' | 'cp' | 'bestfriend' | 'brother_sister';
     rarity?: 'common' | 'rare' | 'epic' | 'legendary';
     animationType?: 'NORMAL' | 'FLOATING' | 'FLY_TO_RECEIVER' | 'CENTER_STAGE' | 'FULL_SCREEN' | 'SPECIAL' | 'VIP' | 'LUXURY';
     duration?: number;
@@ -42,9 +43,16 @@ export interface GiftFormData {
 }
 
 const DEFAULT_CATEGORIES = [
-    'Popular', 'Luxury', 'Romantic', 'Special',
+    'Popular', 'CP', 'Best Friend', 'Brother/Sister', 'Luxury', 'Romantic', 'Special',
     'VIP', 'SVIP', 'Event', 'Surprise', 'Custom', 'Lucky', 'Gifts'
 ];
+
+const RELATION_GIFT_OPTIONS = [
+    { value: 'none', label: 'None (Normal Gift)' },
+    { value: 'cp', label: 'CP Gift ❤️ (Levels up CP)' },
+    { value: 'bestfriend', label: 'Best Friend ⭐ (Levels up BFF)' },
+    { value: 'brother_sister', label: 'Brother / Sister 🛡️ (Levels up Bro/Sis)' },
+] as const;
 
 const DIAMOND_PRESETS = [10, 50, 100, 250, 500, 1000, 2999, 5999, 9999, 29999, 49999, 99999];
 
@@ -83,6 +91,7 @@ export default function GiftFormModal({
 }: GiftFormModalProps) {
     const [name, setName] = useState('');
     const [category, setCategory] = useState('Popular');
+    const [relationType, setRelationType] = useState<'none' | 'cp' | 'bestfriend' | 'brother_sister'>('none');
     const [newCategoryName, setNewCategoryName] = useState('');
     const [isCreatingNewCategory, setIsCreatingNewCategory] = useState(false);
 
@@ -134,6 +143,7 @@ export default function GiftFormModal({
                 setName(gift.name || '');
                 const targetCat = gift.category || 'Popular';
                 setCategory(targetCat);
+                setRelationType((gift.relationType as any) || 'none');
                 setIsCreatingNewCategory(false);
                 setNewCategoryName('');
                 const rawDiamond = gift.diamond ?? gift.diamonds ?? gift.price ?? gift.cost ?? 50;
@@ -158,6 +168,7 @@ export default function GiftFormModal({
             } else {
                 setName('');
                 setCategory('Popular');
+                setRelationType('none');
                 setNewCategoryName('');
                 setIsCreatingNewCategory(false);
                 setDiamond(50);
@@ -252,6 +263,7 @@ export default function GiftFormModal({
         const payload = {
             name: name.trim(),
             category: targetCategory,
+            relationType,
             cost: Number(diamond),
             price: Number(diamond),
             diamond: Number(diamond),
@@ -335,6 +347,30 @@ export default function GiftFormModal({
                                 onChange={e => setName(e.target.value)}
                                 className="bg-slate-900 border-slate-700 h-11 text-sm font-semibold focus:border-pink-500 rounded-xl"
                             />
+                        </div>
+
+                        {/* 2B. Relationship Level-Up Gift Type */}
+                        <div className="space-y-2 sm:col-span-2 bg-pink-950/20 p-4 rounded-2xl border border-pink-500/20">
+                            <Label className="font-extrabold text-xs uppercase tracking-wider text-pink-300 flex items-center gap-1.5">
+                                <Sparkles className="w-3.5 h-3.5 text-pink-400" />
+                                Relationship Level-Up Type (CP / Best Friend / Brother-Sister)
+                            </Label>
+                            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                                {RELATION_GIFT_OPTIONS.map((opt) => (
+                                    <button
+                                        key={opt.value}
+                                        type="button"
+                                        onClick={() => setRelationType(opt.value)}
+                                        className={`px-3 py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer text-left ${
+                                            relationType === opt.value
+                                                ? 'border-pink-500 bg-pink-600/30 text-white shadow-sm'
+                                                : 'border-slate-700 bg-slate-900/70 text-slate-400 hover:border-slate-500'
+                                        }`}
+                                    >
+                                        {opt.label}
+                                    </button>
+                                ))}
+                            </div>
                         </div>
 
                         {/* 2. Gift Category */}
