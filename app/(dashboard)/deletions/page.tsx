@@ -103,6 +103,7 @@ export default function DeletionsPage() {
                                 {requests.map((req) => {
                                     const isPending = req.status === 'pending';
                                     const isApproved = req.status === 'approved';
+                                    const isRecovered = req.status === 'recovered';
                                     return (
                                         <TableRow key={req._id} className="hover:bg-muted/30">
                                             <TableCell className="font-mono text-xs font-bold text-primary">User {req.meethiId}</TableCell>
@@ -115,7 +116,7 @@ export default function DeletionsPage() {
                                             <TableCell className="text-xs text-slate-400 font-semibold">{req.phoneNumber || 'N/A'}</TableCell>
                                             <TableCell className="text-xs text-slate-300 font-sans font-medium max-w-xs break-words">{req.reason}</TableCell>
                                             <TableCell>
-                                                <Badge variant={isApproved ? 'success' : req.status === 'rejected' ? 'destructive' : 'secondary'}>
+                                                <Badge variant={isRecovered ? 'default' : isApproved ? 'success' : req.status === 'rejected' ? 'destructive' : 'secondary'}>
                                                     {req.status}
                                                 </Badge>
                                             </TableCell>
@@ -143,6 +144,16 @@ export default function DeletionsPage() {
                                                             Approve Delete
                                                         </Button>
                                                     </div>
+                                                ) : isApproved ? (
+                                                    <Button
+                                                        size="sm"
+                                                        variant="outline"
+                                                        onClick={() => handleProcessRequest(req._id, 'recover' as any)}
+                                                        disabled={processingId !== null}
+                                                        className="hover:bg-sky-500/10 border-sky-500/30 text-sky-400 font-bold text-xs"
+                                                    >
+                                                        Recover Account
+                                                    </Button>
                                                 ) : (
                                                     <span className="text-xs text-muted-foreground font-semibold uppercase">{req.status}</span>
                                                 )}
