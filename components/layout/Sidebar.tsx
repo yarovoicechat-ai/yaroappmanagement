@@ -86,6 +86,14 @@ const sidebarSections: SidebarSection[] = [
                     { name: 'Agora Project Manager', href: '/settings/communication/agora' },
                 ],
             },
+            {
+                name: 'RTC Management',
+                icon: Radio,
+                allowedRoles: ['owner', 'superadmin'],
+                submenu: [
+                    { name: 'Provider Settings', href: '/rtc/provider-settings' },
+                ],
+            },
             { name: 'Agora Project Manager', href: '/settings/communication/agora', icon: Zap, ownerOnly: true },
             { name: 'System Logs', href: '/logs', icon: Terminal, ownerOnly: true }
         ]

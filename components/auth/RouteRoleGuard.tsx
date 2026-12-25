@@ -20,6 +20,7 @@ export default function RouteRoleGuard({ children }: { children: React.ReactNode
 
     const role = String(user?.role || 'user').toLowerCase().replace(/[-_\s]/g, '');
     const isOfficialPowersRoute = pathname === '/official-id-powers' || pathname.startsWith('/official-id-powers/');
+    const isRtcRoute = pathname === '/rtc' || pathname.startsWith('/rtc/');
     const isBanRoute = pathname === '/bans' || pathname.startsWith('/bans/') || pathname === '/device-limits' || pathname.startsWith('/device-limits/');
     const ownerOnlyPrefixes = ['/settings', '/logs', '/feature-flags', '/store', '/gifts', '/plans', '/king-of-kings', '/identity-vip-studio', '/games', '/emojis', '/events', '/referrals'];
     const isOwnerOnlyRoute = isOfficialPowersRoute || (
@@ -30,6 +31,7 @@ export default function RouteRoleGuard({ children }: { children: React.ReactNode
       .some((p) => pathname === p || pathname.startsWith(`${p}/`));
 
     const blocked =
+        (isRtcRoute && role !== 'owner' && role !== 'superadmin') ||
         (isOwnerOnlyRoute && role !== 'owner') ||
         (isBanRoute && role !== 'owner' && role !== 'operator') ||
         (isOperatorAllowedRoute && role !== 'owner' && role !== 'operator');
