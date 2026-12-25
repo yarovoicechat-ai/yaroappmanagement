@@ -140,7 +140,7 @@ export default function RtcProviderSettingsPage() {
         setAuditLogs(logsRes.data.data || []);
       }
     } catch (err: any) {
-      toast.error(err?.response?.data?.message || 'Failed to load RTC provider settings');
+      toast.error(err?.message || err?.response?.data?.message || 'Failed to load RTC provider settings');
     } finally {
       setLoading(false);
     }
@@ -198,7 +198,7 @@ export default function RtcProviderSettingsPage() {
       setPendingSwitch(null);
       await fetchAll();
     } catch (err: any) {
-      toast.error(err?.response?.data?.message || 'Failed to switch RTC provider');
+      toast.error(err?.message || err?.response?.data?.message || 'Failed to switch RTC provider');
     } finally {
       setSubmitting(false);
     }
@@ -216,7 +216,7 @@ export default function RtcProviderSettingsPage() {
         await fetchAll();
       }
     } catch (err: any) {
-      toast.error(err?.response?.data?.message || 'Health check failed');
+      toast.error(err?.message || err?.response?.data?.message || 'Health check failed');
     } finally {
       setCheckingTarget(null);
     }
