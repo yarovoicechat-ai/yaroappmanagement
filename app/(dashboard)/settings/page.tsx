@@ -58,6 +58,9 @@ export default function SettingsPage() {
     isInviteEarnEnabled: false,
     isDailyTaskEnabled: true,
     isOfflineCoinEnabled: true,
+    maintenanceMode: false,
+    maintenanceMessage: 'Yaro is currently undergoing scheduled maintenance. We will be back shortly!',
+    maintenanceResumeAt: '',
     defaultSeatMicImage: '',
     defaultSeatLockImage: '',
     defaultRoomThemeImage: '',
@@ -89,6 +92,9 @@ export default function SettingsPage() {
           isInviteEarnEnabled: Boolean(d.isInviteEarnEnabled),
           isDailyTaskEnabled: d.isDailyTaskEnabled !== undefined ? Boolean(d.isDailyTaskEnabled) : true,
           isOfflineCoinEnabled: d.isOfflineCoinEnabled !== undefined ? Boolean(d.isOfflineCoinEnabled) : true,
+          maintenanceMode: Boolean(d.maintenanceMode),
+          maintenanceMessage: d.maintenanceMessage || 'Yaro is currently undergoing scheduled maintenance. We will be back shortly!',
+          maintenanceResumeAt: d.maintenanceResumeAt || '',
           defaultSeatMicImage: d.defaultSeatMicImage || '',
           defaultSeatLockImage: d.defaultSeatLockImage || '',
           defaultRoomThemeImage: d.defaultRoomThemeImage || '',
@@ -188,6 +194,11 @@ export default function SettingsPage() {
       delete payload.agoraCertificateConfigured;
       if (agoraCertificate.trim()) payload.agoraAppCertificate = agoraCertificate.trim();
       const res = await apiClient.patch<AppSettings>('/api/admin/settings', payload);
+      await apiClient.post('/api/system-config/update', {
+        maintenanceMode: sysConfig.maintenanceMode,
+        maintenanceMessage: sysConfig.maintenanceMessage,
+        maintenanceResumeAt: sysConfig.maintenanceResumeAt || null,
+      });
       setSettings({ ...defaults, ...(res.data || {}) });
       setAgoraCertificate('');
       toast.success('App configuration saved and active');
@@ -512,9 +523,88 @@ export default function SettingsPage() {
         </Card>
 
         <Card className="glass-card">
-          <CardHeader><CardTitle className="flex gap-2"><Settings className="h-5 w-5" />App Behavior</CardTitle></CardHeader>
+          <CardHeader><CardTitle className="flex gap-2"><Settings className="h-5 w-5" />App Behavior &amp; Maintenance Mode</CardTitle></CardHeader>
           <CardContent className="space-y-5">
-            <Toggle label="Maintenance mode" help="User-facing services ko maintenance state me mark karta hai." checked={settings.maintenanceMode} onChange={value => setSettings({ ...settings, maintenanceMode: value })} />
+            <Toggle
+              label="Maintenance mode"
+              help="App ko maintenance mode me dalne par users ko maintenance screen aur start/resume time dikhega."
+              checked={sysConfig.maintenanceMode}
+              onChange={value => {
+                setSysConfig(prev => ({ ...prev, maintenanceMode: value }));
+                setSettings(prev => ({ ...prev, maintenanceMode: value }));
+              }}
+            />
+            {sysConfig.maintenanceMode && (
+              <div className="rounded-xl border border-amber-500/30 bg-amber-950/20 p-4 space-y-3">
+                <Field label="Maintenance Message" help="Message shown to users inside the mobile app.">
+                  <Input
+                    value={sysConfig.maintenanceMessage}
+                    onChange={e => setSysConfig(prev => ({ ...prev, maintenanceMessage: e.target.value }))}
+                    placeholder="We are upgrading Yaro servers. Back soon!"
+                  />
+                </Field>
+                <Field label="Expected Start / Back Online Time" help="Set exact date & time when the app will start back up.">
+                  <Input
+                    type="datetime-local"
+                    value={sysConfig.maintenanceResumeAt ? sysConfig.maintenanceResumeAt.slice(0, 16) : ''}
+                    onChange={e => {
+                      const val = e.target.value;
+                      setSysConfig(prev => ({
+                        ...prev,
+                        maintenanceResumeAt: val ? new Date(val).toISOString() : '',
+                      }));
+                    }}
+                  />
+                </Field>
+                <div className="flex flex-wrap gap-2">
+                  {[
+                    { label: '+30 Min', mins: 30 },
+                    { label: '+1 Hour', mins: 60 },
+                    { label: '+2 Hours', mins: 120 },
+                    { label: '+6 Hours', mins: 360 },
+                  ].map((p) => (
+                    <Button
+                      key={p.label}
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        const iso = new Date(Date.now() + p.mins * 60000).toISOString();
+                        setSysConfig(prev => ({ ...prev, maintenanceResumeAt: iso }));
+                      }}
+                    >
+                      {p.label}
+                    </Button>
+                  ))}
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setSysConfig(prev => ({ ...prev, maintenanceResumeAt: '' }))}
+                  >
+                    Clear Time
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={async () => {
+                      try {
+                        await apiClient.post('/api/system-config/update', {
+                          maintenanceMode: sysConfig.maintenanceMode,
+                          maintenanceMessage: sysConfig.maintenanceMessage,
+                          maintenanceResumeAt: sysConfig.maintenanceResumeAt || null,
+                        });
+                        toast.success('Maintenance settings saved!');
+                      } catch (err: any) {
+                        toast.error(err?.message || 'Failed to save maintenance settings');
+                      }
+                    }}
+                  >
+                    Save Maintenance
+                  </Button>
+                </div>
+              </div>
+            )}
             <Toggle label="User notifications" help="Global user notification setting." checked={settings.userNotifications} onChange={value => setSettings({ ...settings, userNotifications: value })} />
             <Toggle label="Email alerts" help="Operational email alerts." checked={settings.emailAlerts} onChange={value => setSettings({ ...settings, emailAlerts: value })} />
             <Toggle label="System digest" help="Periodic system digest." checked={settings.systemDigest} onChange={value => setSettings({ ...settings, systemDigest: value })} />
