@@ -112,6 +112,7 @@ export default function RtcProviderSettingsPage() {
   const [environment, setEnvironment] = useState<'production' | 'staging'>('production');
   const [settings, setSettings] = useState<ProviderSettingsData | null>(null);
   const [auditLogs, setAuditLogs] = useState<AuditItem[]>([]);
+  const [auditError, setAuditError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [checkingTarget, setCheckingTarget] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -128,16 +129,31 @@ export default function RtcProviderSettingsPage() {
 
   const fetchAll = useCallback(async () => {
     setLoading(true);
+    setAuditError(null);
     try {
-      const [settingsRes, logsRes] = await Promise.all([
-        apiClient.get('/api/management/rtc/providers', { params: { environment } }),
-        apiClient.get('/api/management/rtc/providers/audit-logs', { params: { limit: 25 } }),
+      const [settingsResult, logsResult] = await Promise.allSettled([
+        apiClient.get<ProviderSettingsData>('/api/management/rtc/providers', { environment }),
+        apiClient.get<AuditItem[]>('/api/management/rtc/providers/audit-logs', { limit: 25 }),
       ]);
-      if (settingsRes.data?.success) {
-        setSettings(settingsRes.data.data);
+
+      if (settingsResult.status === 'fulfilled') {
+        const settingsRes = settingsResult.value;
+        if (settingsRes?.success && settingsRes.data) {
+          setSettings(settingsRes.data);
+        }
+      } else {
+        const err: any = settingsResult.reason;
+        toast.error(err?.message || 'Failed to load RTC provider settings');
       }
-      if (logsRes.data?.success) {
-        setAuditLogs(logsRes.data.data || []);
+
+      if (logsResult.status === 'fulfilled') {
+        const logsRes = logsResult.value;
+        if (logsRes?.success) {
+          setAuditLogs(logsRes.data || []);
+        }
+      } else {
+        const err: any = logsResult.reason;
+        setAuditError(err?.message || 'Failed to load RTC audit logs');
       }
     } catch (err: any) {
       toast.error(err?.message || err?.response?.data?.message || 'Failed to load RTC provider settings');
@@ -178,7 +194,7 @@ export default function RtcProviderSettingsPage() {
           reason: switchReason.trim(),
           confirmed: true,
         });
-        if (res.data?.success) {
+        if (res?.success) {
           toast.success(`Active RTC provider switched to ${pendingSwitch.targetProvider}`);
         }
       } else if (pendingSwitch.scope) {
@@ -190,7 +206,7 @@ export default function RtcProviderSettingsPage() {
           reason: switchReason.trim(),
           confirmed: true,
         });
-        if (res.data?.success) {
+        if (res?.success) {
           toast.success(`Updated ${pendingSwitch.scope} to ${pendingSwitch.targetProvider}`);
         }
       }
@@ -211,7 +227,7 @@ export default function RtcProviderSettingsPage() {
         environment,
         provider,
       });
-      if (res.data?.success) {
+      if (res?.success) {
         toast.success(`Health check completed for ${provider}`);
         await fetchAll();
       }
@@ -579,7 +595,9 @@ export default function RtcProviderSettingsPage() {
           <CardTitle className="text-base font-bold text-white">RTC Provider Audit Logs</CardTitle>
         </CardHeader>
         <CardContent className="p-0">
-          {auditLogs.length === 0 ? (
+          {auditError ? (
+            <div className="p-6 text-center text-amber-300 text-sm">{auditError}</div>
+          ) : auditLogs.length === 0 ? (
             <div className="p-8 text-center text-slate-500 text-sm">No RTC provider switches logged yet.</div>
           ) : (
             <Table>

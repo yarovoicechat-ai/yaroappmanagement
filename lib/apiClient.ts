@@ -53,7 +53,16 @@ class ApiClient {
             try {
                 data = JSON.parse(rawBody) as Record<string, unknown>;
             } catch {
-                data = { message: rawBody };
+                const isHtml = /<!doctype\s+html|<html[\s>]/i.test(rawBody);
+                if (isHtml) {
+                    const preMatch = rawBody.match(/<pre[^>]*>([\s\S]*?)<\/pre>/i);
+                    const extracted = preMatch ? preMatch[1].replace(/<[^>]+>/g, '').trim() : '';
+                    data = {
+                        message: extracted || `Endpoint returned HTTP ${response.status} HTML error (backend route may not be deployed yet)`,
+                    };
+                } else {
+                    data = { message: rawBody };
+                }
             }
         }
 
