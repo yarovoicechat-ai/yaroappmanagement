@@ -72,6 +72,11 @@ interface ProviderSettingsData {
       sfuStatus: string;
       mediaStatus: string;
       turnStatus: string;
+      apiStatus?: string;
+      databaseStatus?: string;
+      redisStatus?: string;
+      tokenServiceStatus?: string;
+      transportTestStatus?: string;
       lastCheckedAt: string | null;
       latencyMs?: number;
       message?: string;
@@ -81,6 +86,14 @@ interface ProviderSettingsData {
   lastSwitchedAt: string | null;
   lastSwitchReason: string;
   yaroRtcConfigured: boolean;
+  stagedPilot?: {
+    enabled: boolean;
+    provider: RtcProviderType;
+    testRoomIds: string[];
+    testUserCount: number;
+    scope: string;
+    liveStreamingProvider: RtcProviderType;
+  };
   liveStreamingSupport: {
     AGORA: boolean;
     YARO_RTC: boolean;
@@ -329,20 +342,52 @@ export default function RtcProviderSettingsPage() {
             <ShieldCheck className="w-5 h-5 text-emerald-400 shrink-0" />
             <div>
               <p className="text-sm font-bold text-white">
-                Active Provider:{' '}
+                Global Provider:{' '}
                 <span className="text-emerald-300">
-                  {settings?.activeProvider === 'YARO_RTC' ? 'Yaro RTC (mediasoup)' : 'Agora RTC'}
+                  {settings?.activeProvider === 'YARO_RTC' ? 'Yaro RTC (mediasoup) — ACTIVE' : 'Agora RTC — ACTIVE'}
                 </span>
               </p>
               <p className="text-xs text-slate-400">
-                Strict mutual exclusion enforced atomically. Existing active sessions stay on their original provider.
+                Agora remains the global default for all users, calls, rooms, and Live Streaming unless a staged pilot room override applies.
               </p>
             </div>
           </div>
-          <Badge variant="outline" className="border-slate-700 text-slate-300 text-xs">
-            Config v{settings?.version || 1}
-          </Badge>
+          <div className="flex items-center gap-2">
+            {settings?.stagedPilot?.enabled && (
+              <Badge className="bg-purple-500/20 text-purple-200 border-purple-500/40 text-xs">
+                Staged Pilot: Astitva RTC ({settings.stagedPilot.testRoomIds.join(', ') || 'Allowlist'})
+              </Badge>
+            )}
+            <Badge variant="outline" className="border-slate-700 text-slate-300 text-xs">
+              Config v{settings?.version || 1}
+            </Badge>
+          </div>
         </div>
+      )}
+
+      {/* Staged Room Overrides Banner */}
+      {settings?.stagedPilot && (
+        <Card className="glass-card border border-purple-500/30 bg-purple-950/15">
+          <CardContent className="py-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="text-sm font-bold text-white">Staged Room Overrides (Pilot)</span>
+                <Badge variant={settings.stagedPilot.enabled ? 'success' : 'secondary'}>
+                  {settings.stagedPilot.enabled ? 'ENABLED (PILOT ONLY)' : 'DISABLED'}
+                </Badge>
+              </div>
+              <p className="text-xs text-slate-400 mt-1">
+                Approved Room(s): <span className="text-slate-200 font-semibold">{settings.stagedPilot.testRoomIds.join(', ') || 'None'}</span>
+                {' · '}Approved Pilot Users: <span className="text-slate-200 font-semibold">{settings.stagedPilot.testUserCount}</span>
+                {' · '}Scope: <span className="text-slate-200 font-semibold">Voice Rooms only</span>
+                {' · '}Live Streaming: <span className="text-amber-300 font-semibold">{settings.stagedPilot.liveStreamingProvider} ONLY</span>
+              </p>
+            </div>
+            <p className="text-[11px] text-slate-400">
+              Non-pilot users and all other rooms continue using Global Provider ({settings?.activeProvider || 'AGORA'}).
+            </p>
+          </CardContent>
+        </Card>
       )}
 
       {/* Two Separate Provider Cards */}
@@ -461,7 +506,13 @@ export default function RtcProviderSettingsPage() {
           </CardHeader>
 
           <CardContent className="space-y-4">
-            <div className="grid grid-cols-2 gap-3 text-xs">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
+              <div className="rounded-xl bg-slate-900/70 border border-slate-800 p-3">
+                <span className="text-slate-400 block">API Service</span>
+                <span className="font-bold text-white mt-1 block">
+                  {settings?.health?.yaroRtc?.apiStatus || 'Not Checked'}
+                </span>
+              </div>
               <div className="rounded-xl bg-slate-900/70 border border-slate-800 p-3">
                 <span className="text-slate-400 block">Signaling Server</span>
                 <span className="font-bold text-white mt-1 block">
@@ -469,13 +520,13 @@ export default function RtcProviderSettingsPage() {
                 </span>
               </div>
               <div className="rounded-xl bg-slate-900/70 border border-slate-800 p-3">
-                <span className="text-slate-400 block">SFU Server</span>
+                <span className="text-slate-400 block">SFU Workers</span>
                 <span className="font-bold text-white mt-1 block">
                   {settings?.health?.yaroRtc?.sfuStatus || 'Not Configured'}
                 </span>
               </div>
               <div className="rounded-xl bg-slate-900/70 border border-slate-800 p-3">
-                <span className="text-slate-400 block">Media Server</span>
+                <span className="text-slate-400 block">Media / Router</span>
                 <span className="font-bold text-white mt-1 block">
                   {settings?.health?.yaroRtc?.mediaStatus || 'Not Configured'}
                 </span>
@@ -484,6 +535,30 @@ export default function RtcProviderSettingsPage() {
                 <span className="text-slate-400 block">TURN Server</span>
                 <span className="font-bold text-white mt-1 block">
                   {settings?.health?.yaroRtc?.turnStatus || 'Not Configured'}
+                </span>
+              </div>
+              <div className="rounded-xl bg-slate-900/70 border border-slate-800 p-3">
+                <span className="text-slate-400 block">Token Service</span>
+                <span className="font-bold text-white mt-1 block">
+                  {settings?.health?.yaroRtc?.tokenServiceStatus || 'Not Checked'}
+                </span>
+              </div>
+              <div className="rounded-xl bg-slate-900/70 border border-slate-800 p-3">
+                <span className="text-slate-400 block">Database (Mongo)</span>
+                <span className="font-bold text-white mt-1 block">
+                  {settings?.health?.yaroRtc?.databaseStatus || 'Not Checked'}
+                </span>
+              </div>
+              <div className="rounded-xl bg-slate-900/70 border border-slate-800 p-3">
+                <span className="text-slate-400 block">Redis State</span>
+                <span className="font-bold text-white mt-1 block">
+                  {settings?.health?.yaroRtc?.redisStatus || 'Not Checked'}
+                </span>
+              </div>
+              <div className="rounded-xl bg-slate-900/70 border border-slate-800 p-3">
+                <span className="text-slate-400 block">Transport Test</span>
+                <span className="font-bold text-white mt-1 block">
+                  {settings?.health?.yaroRtc?.transportTestStatus || 'Not Run'}
                 </span>
               </div>
             </div>
