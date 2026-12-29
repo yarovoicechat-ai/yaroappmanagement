@@ -91,6 +91,7 @@ interface ProviderSettingsData {
     voiceRooms: RtcProviderType;
     liveStreaming: RtcProviderType;
     allRoomsYaroRtc: boolean;
+    allLiveYaroRtc?: boolean;
     primaryProvider: RtcProviderType;
     backupProvider: RtcProviderType;
   };
@@ -361,13 +362,17 @@ export default function RtcProviderSettingsPage() {
             <ShieldCheck className="w-5 h-5 text-emerald-400 shrink-0" />
             <div>
               <p className="text-sm font-bold text-white">
-                Primary Voice Rooms Provider:{' '}
+                Primary Provider:{' '}
                 <span className="text-emerald-300">
-                  {settings?.servicePolicy?.allRoomsYaroRtc ? 'Yaro RTC (mediasoup) — ALL ROOMS' : 'Agora RTC (Backup Active)'}
+                  {settings?.servicePolicy?.allRoomsYaroRtc && settings?.servicePolicy?.allLiveYaroRtc
+                    ? 'Yaro RTC (mediasoup) — ACTIVE (Voice Rooms + Live Streaming)'
+                    : settings?.servicePolicy?.allRoomsYaroRtc
+                      ? 'Yaro RTC (Voice Rooms) · Agora (Live Streaming)'
+                      : 'Agora RTC (Emergency Backup Active)'}
                 </span>
               </p>
               <p className="text-xs text-slate-400">
-                Backup Provider: Agora RTC — {settings?.agoraEnabled ? 'READY (Active for Live Streaming & Emergency Fallback)' : 'DISABLED'}.
+                Emergency Backup: Agora RTC — {settings?.agoraEnabled ? 'READY' : 'DISABLED'}.
               </p>
             </div>
           </div>
@@ -398,13 +403,17 @@ export default function RtcProviderSettingsPage() {
             <div className="flex items-center gap-2">
               <span className="text-sm font-bold text-white">Service Routing Policy</span>
               <Badge variant={settings?.servicePolicy?.allRoomsYaroRtc ? 'success' : 'secondary'}>
-                {settings?.servicePolicy?.allRoomsYaroRtc ? 'YARO RTC PRIMARY (ALL ROOMS)' : 'AGORA EMERGENCY BACKUP'}
+                {settings?.servicePolicy?.allRoomsYaroRtc && settings?.servicePolicy?.allLiveYaroRtc
+                  ? 'YARO RTC PRIMARY (ALL SERVICES)'
+                  : settings?.servicePolicy?.allRoomsYaroRtc
+                    ? 'YARO RTC PRIMARY (VOICE ROOMS)'
+                    : 'AGORA EMERGENCY BACKUP'}
               </Badge>
             </div>
             <p className="text-xs text-slate-400 mt-1">
-              Voice Rooms: <span className="text-slate-200 font-semibold">{settings?.servicePolicy?.voiceRooms || 'AGORA'}</span>
-              {' · '}Live Streaming: <span className="text-amber-300 font-semibold">{settings?.servicePolicy?.liveStreaming || 'AGORA'}</span>
-              {' · '}1-to-1 Calls: <span className="text-slate-400">Out of scope</span>
+              Voice Rooms: <span className="text-slate-200 font-semibold">{settings?.servicePolicy?.voiceRooms === 'YARO_RTC' ? 'YARO_RTC — ALL ROOMS' : 'AGORA'}</span>
+              {' · '}Live Streaming: <span className="text-emerald-300 font-semibold">{settings?.servicePolicy?.liveStreaming === 'YARO_RTC' ? 'YARO_RTC — ALL NEW STREAMS' : 'AGORA'}</span>
+              {' · '}Emergency Backup: <span className="text-amber-300 font-semibold">Agora — READY</span>
             </p>
             {settings?.circuitBreaker?.lastTransitionReason && (
               <p className="text-[11px] text-slate-400 mt-0.5">
