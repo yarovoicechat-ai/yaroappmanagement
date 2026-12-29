@@ -56,8 +56,44 @@ interface UsageAnalyticsData {
 
 export default function RtcUsageAnalyticsPage() {
   const [range, setRange] = useState<'today' | '7d' | '30d' | 'all'>('7d');
+  const [providerFilter, setProviderFilter] = useState<'ALL' | 'YARO_RTC' | 'AGORA'>('ALL');
   const [data, setData] = useState<UsageAnalyticsData | null>(null);
   const [loading, setLoading] = useState(true);
+
+  const filteredRecords = (data?.recentRecords || []).filter(
+    (r) => providerFilter === 'ALL' || r.provider === providerFilter
+  );
+
+  const exportCsv = () => {
+    if (!filteredRecords.length) return;
+    const header = 'SessionId,Type,RoomId,UserId,Role,Provider,JoinedAt,LeftAt,DurationMinutes,Reconnects,Status\n';
+    const rows = filteredRecords
+      .map((r) =>
+        [
+          r.sessionId,
+          r.sessionType,
+          r.roomId,
+          r.userId,
+          r.role,
+          r.provider,
+          r.joinedAt,
+          r.leftAt || '',
+          r.durationMinutes,
+          r.reconnectCount,
+          r.status,
+        ]
+          .map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`)
+          .join(',')
+      )
+      .join('\n');
+    const blob = new Blob([header + rows], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `yaro-rtc-usage-${range}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
 
   const loadUsage = useCallback(async () => {
     setLoading(true);
@@ -110,6 +146,22 @@ export default function RtcUsageAnalyticsPage() {
               </button>
             ))}
           </div>
+          <div className="flex rounded-xl bg-slate-900/90 border border-slate-800 p-1">
+            {(['ALL', 'YARO_RTC', 'AGORA'] as const).map((p) => (
+              <button
+                key={p}
+                onClick={() => setProviderFilter(p)}
+                className={`px-2.5 py-1.5 rounded-lg text-xs font-bold ${
+                  providerFilter === p ? 'bg-purple-600 text-white' : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                {p}
+              </button>
+            ))}
+          </div>
+          <Button variant="outline" size="sm" onClick={exportCsv} disabled={!filteredRecords.length} className="border-slate-700 text-slate-200">
+            Export CSV
+          </Button>
           <Button variant="outline" size="sm" onClick={loadUsage} disabled={loading} className="border-slate-700 text-slate-200">
             <RefreshCw className={`w-4 h-4 mr-1.5 ${loading ? 'animate-spin' : ''}`} />
             Refresh
@@ -188,7 +240,7 @@ export default function RtcUsageAnalyticsPage() {
           <CardTitle className="text-base font-bold text-white">Recent Participant Minute Records</CardTitle>
         </CardHeader>
         <CardContent>
-          {!data?.recentRecords?.length ? (
+          {!filteredRecords.length ? (
             <p className="text-xs text-slate-400">No historical records in the selected range.</p>
           ) : (
             <Table>
@@ -203,7 +255,7 @@ export default function RtcUsageAnalyticsPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {data.recentRecords.map((r) => (
+                {filteredRecords.map((r) => (
                   <TableRow key={r._id} className="border-slate-800/60 text-xs">
                     <TableCell className="text-white">{r.userId}</TableCell>
                     <TableCell>{r.roomName || r.roomId}</TableCell>
