@@ -299,6 +299,12 @@ export default function RtcProviderSettingsPage() {
               Capacity & Alerts
             </Button>
           </Link>
+          <Link href="/rtc/usage">
+            <Button variant="outline" size="sm" className="border-emerald-500/40 text-emerald-200 hover:bg-emerald-500/10">
+              <Clock className="w-4 h-4 mr-1.5" />
+              Minute Analytics
+            </Button>
+          </Link>
           <div className="flex rounded-xl bg-slate-900/90 border border-slate-800 p-1">
             {(['production', 'staging'] as const).map((env) => (
               <button
