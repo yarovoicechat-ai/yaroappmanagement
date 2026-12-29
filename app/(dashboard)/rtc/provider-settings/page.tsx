@@ -188,12 +188,24 @@ export default function RtcProviderSettingsPage() {
   }, [fetchAll]);
 
   const openGlobalSwitchModal = (targetProvider: RtcProviderType) => {
+    const currentEffective = settings?.activeProvider || 'AGORA';
+    if (targetProvider === currentEffective) {
+      toast.info(`${targetProvider} is already active.`);
+      return;
+    }
     setPendingSwitch({ mode: 'global', targetProvider });
     setSwitchReason('');
     setConfirmOpen(true);
   };
 
   const openScopeSwitchModal = (scope: RtcScope, targetProvider: RtcProviderType, perServiceEnabled = true) => {
+    const currentScopeProvider = (settings?.perServiceEnabled
+      ? settings?.serviceScopes?.[scope]
+      : settings?.activeProvider) || 'AGORA';
+    if (targetProvider === currentScopeProvider) {
+      toast.info(`${scope} is already using ${targetProvider}.`);
+      return;
+    }
     setPendingSwitch({ mode: 'scope', scope, targetProvider, perServiceEnabled });
     setSwitchReason('');
     setConfirmOpen(true);
@@ -692,7 +704,7 @@ export default function RtcProviderSettingsPage() {
                       return (
                         <button
                           key={prov}
-                          disabled={disabledOption || submitting}
+                          disabled={disabledOption || submitting || isSelected}
                           onClick={() => openScopeSwitchModal(item.key, prov, true)}
                           className={`flex-1 py-1.5 rounded-lg text-[11px] font-bold border transition-all ${
                             isSelected
@@ -784,20 +796,45 @@ export default function RtcProviderSettingsPage() {
               Confirm RTC Provider Switch
             </DialogTitle>
             <DialogDescription className="text-slate-300 pt-2 space-y-2">
-              <div className="rounded-xl bg-slate-900 border border-slate-800 p-3 text-xs space-y-1.5">
-                <p>
-                  <span className="text-slate-400">Currently Active Provider:</span>{' '}
-                  <strong className="text-white">{settings?.activeProvider || 'AGORA'}</strong>
-                </p>
-                <p>
-                  <span className="text-slate-400">
-                    {pendingSwitch?.mode === 'scope' ? `Target (${pendingSwitch.scope}):` : 'Provider Being Activated:'}
-                  </span>{' '}
-                  <strong className="text-emerald-400">{pendingSwitch?.targetProvider}</strong>
-                </p>
-              </div>
+              {(() => {
+                const currentInContext =
+                  pendingSwitch?.mode === 'scope' && pendingSwitch.scope
+                    ? (settings?.perServiceEnabled
+                        ? settings?.serviceScopes?.[pendingSwitch.scope]
+                        : settings?.activeProvider) || 'AGORA'
+                    : settings?.servicePolicy?.primaryProvider || settings?.activeProvider || 'AGORA';
+                const isSame = pendingSwitch?.targetProvider === currentInContext;
+                return (
+                  <div className="rounded-xl bg-slate-900 border border-slate-800 p-3 text-xs space-y-1.5">
+                    <p>
+                      <span className="text-slate-400">
+                        {pendingSwitch?.mode === 'scope'
+                          ? `Currently Active (${pendingSwitch.scope}):`
+                          : 'Currently Active Primary Provider:'}
+                      </span>{' '}
+                      <strong className="text-white">{currentInContext}</strong>
+                    </p>
+                    <p>
+                      <span className="text-slate-400">
+                        {pendingSwitch?.mode === 'scope' ? `Target (${pendingSwitch.scope}):` : 'Provider Being Activated:'}
+                      </span>{' '}
+                      <strong className="text-emerald-400">{pendingSwitch?.targetProvider}</strong>
+                    </p>
+                    {pendingSwitch?.targetProvider === 'AGORA' && (
+                      <p className="text-[11px] text-amber-300/90 pt-1">
+                        Temporary emergency backup switch to Agora. Yaro RTC remains installed and can be restored anytime.
+                      </p>
+                    )}
+                    {isSame && (
+                      <p className="text-[11px] text-rose-400 pt-1">
+                        Target provider matches current provider — no switch needed.
+                      </p>
+                    )}
+                  </div>
+                );
+              })()}
               <p className="text-xs text-amber-300/90">
-                New sessions will use the selected provider. Existing active calls and voice rooms will continue with their original provider.
+                New sessions will use the selected provider. Existing active calls, live streams, and voice rooms will continue with their original provider.
               </p>
             </DialogDescription>
           </DialogHeader>

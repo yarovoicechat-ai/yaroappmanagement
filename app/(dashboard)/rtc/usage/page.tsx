@@ -95,6 +95,33 @@ export default function RtcUsageAnalyticsPage() {
     URL.revokeObjectURL(url);
   };
 
+  const exportExcel = () => {
+    if (!filteredRecords.length) return;
+    const esc = (v: unknown) =>
+      String(v ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    const rowsHtml = filteredRecords
+      .map(
+        (r) =>
+          `<tr><td>${esc(r.sessionId)}</td><td>${esc(r.sessionType)}</td><td>${esc(r.roomId)}</td><td>${esc(
+            r.userId
+          )}</td><td>${esc(r.role)}</td><td>${esc(r.provider)}</td><td>${esc(r.joinedAt)}</td><td>${esc(
+            r.leftAt || ''
+          )}</td><td>${esc(r.durationMinutes)}</td><td>${esc(r.reconnectCount)}</td><td>${esc(r.status)}</td></tr>`
+      )
+      .join('');
+    const html = `<html><head><meta charset="utf-8" /></head><body><table border="1"><thead><tr><th>SessionId</th><th>Type</th><th>RoomId</th><th>UserId</th><th>Role</th><th>Provider</th><th>JoinedAt</th><th>LeftAt</th><th>DurationMinutes</th><th>Reconnects</th><th>Status</th></tr></thead><tbody>${rowsHtml}</tbody></table></body></html>`;
+    const blob = new Blob([html], { type: 'application/vnd.ms-excel;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `yaro-rtc-usage-${range}.xls`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   const loadUsage = useCallback(async () => {
     setLoading(true);
     try {
@@ -161,6 +188,9 @@ export default function RtcUsageAnalyticsPage() {
           </div>
           <Button variant="outline" size="sm" onClick={exportCsv} disabled={!filteredRecords.length} className="border-slate-700 text-slate-200">
             Export CSV
+          </Button>
+          <Button variant="outline" size="sm" onClick={exportExcel} disabled={!filteredRecords.length} className="border-slate-700 text-slate-200">
+            Export Excel
           </Button>
           <Button variant="outline" size="sm" onClick={loadUsage} disabled={loading} className="border-slate-700 text-slate-200">
             <RefreshCw className={`w-4 h-4 mr-1.5 ${loading ? 'animate-spin' : ''}`} />
