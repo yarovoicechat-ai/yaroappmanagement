@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 import {
   Activity,
   AlertTriangle,
@@ -86,13 +87,19 @@ interface ProviderSettingsData {
   lastSwitchedAt: string | null;
   lastSwitchReason: string;
   yaroRtcConfigured: boolean;
-  stagedPilot?: {
-    enabled: boolean;
-    provider: RtcProviderType;
-    testRoomIds: string[];
-    testUserCount: number;
-    scope: string;
-    liveStreamingProvider: RtcProviderType;
+  servicePolicy?: {
+    voiceRooms: RtcProviderType;
+    liveStreaming: RtcProviderType;
+    allRoomsYaroRtc: boolean;
+    primaryProvider: RtcProviderType;
+    backupProvider: RtcProviderType;
+  };
+  circuitBreaker?: {
+    state: 'NORMAL' | 'DEGRADED' | 'PRIMARY_UNAVAILABLE';
+    consecutiveFailures: number;
+    fallbackActive: boolean;
+    lastTransitionReason: string;
+    lastTransitionAt: string | null;
   };
   liveStreamingSupport: {
     AGORA: boolean;
@@ -286,6 +293,12 @@ export default function RtcProviderSettingsPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <Link href="/rtc/infrastructure">
+            <Button variant="outline" size="sm" className="border-purple-500/40 text-purple-200 hover:bg-purple-500/10">
+              <Server className="w-4 h-4 mr-1.5" />
+              Capacity & Alerts
+            </Button>
+          </Link>
           <div className="flex rounded-xl bg-slate-900/90 border border-slate-800 p-1">
             {(['production', 'staging'] as const).map((env) => (
               <button
@@ -342,20 +355,27 @@ export default function RtcProviderSettingsPage() {
             <ShieldCheck className="w-5 h-5 text-emerald-400 shrink-0" />
             <div>
               <p className="text-sm font-bold text-white">
-                Global Provider:{' '}
+                Primary Voice Rooms Provider:{' '}
                 <span className="text-emerald-300">
-                  {settings?.activeProvider === 'YARO_RTC' ? 'Yaro RTC (mediasoup) — ACTIVE' : 'Agora RTC — ACTIVE'}
+                  {settings?.servicePolicy?.allRoomsYaroRtc ? 'Yaro RTC (mediasoup) — ALL ROOMS' : 'Agora RTC (Backup Active)'}
                 </span>
               </p>
               <p className="text-xs text-slate-400">
-                Agora remains the global default for all users, calls, rooms, and Live Streaming unless a staged pilot room override applies.
+                Backup Provider: Agora RTC — {settings?.agoraEnabled ? 'READY (Active for Live Streaming & Emergency Fallback)' : 'DISABLED'}.
               </p>
             </div>
           </div>
           <div className="flex items-center gap-2">
-            {settings?.stagedPilot?.enabled && (
-              <Badge className="bg-purple-500/20 text-purple-200 border-purple-500/40 text-xs">
-                Staged Pilot: Astitva RTC ({settings.stagedPilot.testRoomIds.join(', ') || 'Allowlist'})
+            {settings?.circuitBreaker && (
+              <Badge
+                className={`text-xs ${
+                  settings.circuitBreaker.state === 'NORMAL'
+                    ? 'bg-emerald-500/20 text-emerald-200 border-emerald-500/40'
+                    : 'bg-amber-500/20 text-amber-200 border-amber-500/40'
+                }`}
+              >
+                Circuit: {settings.circuitBreaker.state}
+                {settings.circuitBreaker.fallbackActive ? ' (Auto-Fallback)' : ''}
               </Badge>
             )}
             <Badge variant="outline" className="border-slate-700 text-slate-300 text-xs">
@@ -365,30 +385,48 @@ export default function RtcProviderSettingsPage() {
         </div>
       )}
 
-      {/* Staged Room Overrides Banner */}
-      {settings?.stagedPilot && (
-        <Card className="glass-card border border-purple-500/30 bg-purple-950/15">
-          <CardContent className="py-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="text-sm font-bold text-white">Staged Room Overrides (Pilot)</span>
-                <Badge variant={settings.stagedPilot.enabled ? 'success' : 'secondary'}>
-                  {settings.stagedPilot.enabled ? 'ENABLED (PILOT ONLY)' : 'DISABLED'}
-                </Badge>
-              </div>
-              <p className="text-xs text-slate-400 mt-1">
-                Approved Room(s): <span className="text-slate-200 font-semibold">{settings.stagedPilot.testRoomIds.join(', ') || 'None'}</span>
-                {' · '}Approved Pilot Users: <span className="text-slate-200 font-semibold">{settings.stagedPilot.testUserCount}</span>
-                {' · '}Scope: <span className="text-slate-200 font-semibold">Voice Rooms only</span>
-                {' · '}Live Streaming: <span className="text-amber-300 font-semibold">{settings.stagedPilot.liveStreamingProvider} ONLY</span>
-              </p>
+      {/* Primary / Backup & Emergency Controls Card */}
+      <Card className="glass-card border border-purple-500/30 bg-purple-950/15">
+        <CardContent className="py-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="text-sm font-bold text-white">Service Routing Policy</span>
+              <Badge variant={settings?.servicePolicy?.allRoomsYaroRtc ? 'success' : 'secondary'}>
+                {settings?.servicePolicy?.allRoomsYaroRtc ? 'YARO RTC PRIMARY (ALL ROOMS)' : 'AGORA EMERGENCY BACKUP'}
+              </Badge>
             </div>
-            <p className="text-[11px] text-slate-400">
-              Non-pilot users and all other rooms continue using Global Provider ({settings?.activeProvider || 'AGORA'}).
+            <p className="text-xs text-slate-400 mt-1">
+              Voice Rooms: <span className="text-slate-200 font-semibold">{settings?.servicePolicy?.voiceRooms || 'AGORA'}</span>
+              {' · '}Live Streaming: <span className="text-amber-300 font-semibold">{settings?.servicePolicy?.liveStreaming || 'AGORA'}</span>
+              {' · '}1-to-1 Calls: <span className="text-slate-400">Out of scope</span>
             </p>
-          </CardContent>
-        </Card>
-      )}
+            {settings?.circuitBreaker?.lastTransitionReason && (
+              <p className="text-[11px] text-slate-400 mt-0.5">
+                Fallback State: {settings.circuitBreaker.lastTransitionReason}
+              </p>
+            )}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              size="sm"
+              onClick={() => openScopeSwitchModal('voiceRooms', 'YARO_RTC', true)}
+              disabled={submitting || settings?.servicePolicy?.voiceRooms === 'YARO_RTC'}
+              className="bg-purple-600 hover:bg-purple-500 text-white font-bold"
+            >
+              Restore Yaro RTC (Voice Rooms)
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => openScopeSwitchModal('voiceRooms', 'AGORA', true)}
+              disabled={submitting || settings?.servicePolicy?.voiceRooms === 'AGORA'}
+              className="border-amber-500/40 text-amber-300 hover:bg-amber-500/10 font-bold"
+            >
+              Switch Voice Rooms to Agora Backup
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
 
       {/* Two Separate Provider Cards */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
